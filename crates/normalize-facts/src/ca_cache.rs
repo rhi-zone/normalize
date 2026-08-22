@@ -387,24 +387,31 @@ pub(crate) fn query_fingerprint(grammar_name: &str) -> Arc<str> {
     fp
 }
 
-/// Memoized per-grammar cache-key suffix combining [`query_fingerprint`] with the
+/// Memoized per-grammar cache-key suffix combining [`query_fingerprint`], the
 /// grammar `.so`'s own embedded build version (`GrammarLoader::grammar_version`,
 /// baked in by `cargo xtask build-grammars` — see `normalize_languages::grammar_loader`
-/// for the symbol convention).
+/// for the symbol convention), and a fingerprint of the Rust-side extraction
+/// source for that grammar (`normalize_languages::lang_source_fingerprint`,
+/// computed by `normalize-languages/build.rs` from `<lang>.rs` plus every
+/// shared/common module in that crate — see its doc comment for how and why
+/// that split is sound).
 ///
-/// Returns `None` when the grammar's `.so` has no embedded version symbol: a
-/// hand-placed third-party grammar, or one built by a release before this
-/// convention existed. Per the project's always-stale policy for that case,
+/// Returns `None` when either the grammar's `.so` has no embedded version
+/// symbol, or this crate has no known Rust-side language implementation for
+/// `grammar_name`. Per the project's always-stale policy for both cases,
 /// callers MUST treat `None` as "bypass the content-addressed cache for this
-/// grammar" — never fall back to caching on `query_fingerprint` alone, since that
-/// cannot detect a grammar `.so` that changed (different arborium version -> different
-/// node types) without any `.scm` query edit alongside it.
+/// grammar" — never fall back to caching on a partial fingerprint, since that
+/// cannot detect the missing factor changing (a different arborium version
+/// producing different node types, or Rust-side extraction logic changing)
+/// without a `.scm` query edit alongside it.
 ///
-/// Logs a one-time (per grammar, per process) warning when this happens, so an
-/// unversioned grammar degrading cache performance is never silent.
+/// Logs a one-time (per grammar, per process) warning when either case fires,
+/// so degraded cache performance is never silent.
 static GRAMMAR_CACHE_SUFFIXES: OnceLock<RwLock<HashMap<String, Option<Arc<str>>>>> =
     OnceLock::new();
 static WARNED_UNVERSIONED_GRAMMARS: OnceLock<RwLock<std::collections::HashSet<String>>> =
+    OnceLock::new();
+static WARNED_NO_LANG_SOURCE_FINGERPRINT: OnceLock<RwLock<std::collections::HashSet<String>>> =
     OnceLock::new();
 
 pub(crate) fn cache_version_suffix(grammar_name: &str) -> Option<Arc<str>> {
@@ -415,10 +422,27 @@ pub(crate) fn cache_version_suffix(grammar_name: &str) -> Option<Arc<str>> {
 
     let loader = normalize_languages::parsers::grammar_loader();
     let suffix = match loader.grammar_version(grammar_name) {
-        Some(version) => {
-            let combined = format!("{version}-{}", query_fingerprint(grammar_name));
-            Some(Arc::from(combined.as_str()))
-        }
+        Some(version) => match normalize_languages::lang_source_fingerprint(grammar_name) {
+            Some(lang_fp) => {
+                let combined = format!("{version}-{}-{lang_fp}", query_fingerprint(grammar_name));
+                Some(Arc::from(combined.as_str()))
+            }
+            None => {
+                let warned = WARNED_NO_LANG_SOURCE_FINGERPRINT
+                    .get_or_init(|| RwLock::new(std::collections::HashSet::new()));
+                let newly_warned = warned.write().unwrap().insert(grammar_name.to_string());
+                if newly_warned {
+                    tracing::warn!(
+                        "normalize-facts: grammar '{grammar_name}' has no known Rust-side \
+                         language implementation in normalize-languages — content-addressed \
+                         caching is disabled for '{grammar_name}' since Rust-side extraction \
+                         logic changes for it can't be fingerprinted; every extraction for this \
+                         grammar will re-parse instead of hitting the cache"
+                    );
+                }
+                None
+            }
+        },
         None => {
             let warned = WARNED_UNVERSIONED_GRAMMARS
                 .get_or_init(|| RwLock::new(std::collections::HashSet::new()));
@@ -739,6 +763,46 @@ mod tests {
             suffix.starts_with(version.as_ref()),
             "suffix {suffix:?} should start with the grammar version {version:?}"
         );
+    }
+
+    /// When both the grammar `.so` version and a Rust-side language
+    /// implementation are present, the cache-key suffix must fold in all three
+    /// factors: `.so` version, `.scm` query fingerprint, and
+    /// `lang_source_fingerprint` — not just the first two. This is the
+    /// regression test for hole 3: a groovy-style `build_signature` fix in
+    /// `crates/normalize-languages/src/<lang>.rs` must change this suffix even
+    /// though it edits neither a `.scm` file nor the grammar `.so`.
+    #[test]
+    fn cache_version_suffix_includes_lang_source_fingerprint_when_present() {
+        let loader = normalize_languages::parsers::grammar_loader();
+        if loader.get("rust").is_err() || loader.grammar_version("rust").is_none() {
+            eprintln!(
+                "Skipping cache_version_suffix_includes_lang_source_fingerprint_when_present: \
+                 rust grammar .so unavailable or has no version symbol — run \
+                 `cargo xtask build-grammars` first"
+            );
+            return;
+        }
+        let lang_fp = normalize_languages::lang_source_fingerprint("rust")
+            .expect("rust must have a lang_source_fingerprint entry");
+        let suffix =
+            cache_version_suffix("rust").expect("version + lang fingerprint present -> Some");
+        assert!(
+            suffix.ends_with(lang_fp),
+            "suffix {suffix:?} should end with the lang_source_fingerprint {lang_fp:?}"
+        );
+
+        // Different languages must yield different suffixes even when the grammar
+        // .so version happens to coincide in form — the lang_source_fingerprint
+        // segment is what makes this per-language, not per-.so-version.
+        if loader.get("python").is_ok() && loader.grammar_version("python").is_some() {
+            let python_suffix =
+                cache_version_suffix("python").expect("python version + lang fingerprint");
+            assert_ne!(
+                suffix, python_suffix,
+                "rust and python must have distinct cache-version suffixes"
+            );
+        }
     }
 
     /// End-to-end: when the grammar's `.so` carries a version symbol, a cache

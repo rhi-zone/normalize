@@ -176,7 +176,7 @@ elif [ "${#PKGS[@]}" -gt 0 ]; then
                             added=true
                         fi
                     done
-                done < <(sed -n 's/^[[:space:]]*mod[[:space:]]\+\([a-zA-Z_][a-zA-Z0-9_]*\)[[:space:]]*;.*/\1/p' "$f")
+                done < <(sed -n 's/^[[:space:]]*\(pub\(([a-zA-Z_:]*)\)\?[[:space:]]\+\)\?mod[[:space:]]\+\([a-zA-Z_][a-zA-Z0-9_]*\)[[:space:]]*;.*/\3/p' "$f")
             done
         done
         shopt -u globstar nullglob

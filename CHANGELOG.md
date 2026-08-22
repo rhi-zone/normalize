@@ -86,6 +86,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed (internal)
 
+- **Extraction cache didn't invalidate on Rust-side per-language extraction changes** —
+  the third and last hole in the CA-cache's invalidation contract (after `.scm` query
+  content and grammar `.so` version, fixed earlier). Editing `build_signature`,
+  `node_name`, `extract_imports`, etc. in `crates/normalize-languages/src/<lang>.rs`
+  changed extraction output without invalidating any cached entry; the only recourse was
+  a human manually bumping a version constant, which is what actually happened for the
+  groovy `build_signature` fix (`fc5155a5`) and is exactly the "human must remember"
+  failure mode the other two fixes deliberately avoided. `crates/normalize-languages/
+  build.rs` now computes a per-grammar `lang_source_fingerprint`: a hash of that
+  language's own module file combined with a hash of every module in the crate not
+  gated behind a `lang-*` Cargo feature (so a change to a shared trait default like
+  `Language::build_signature`'s base implementation invalidates every language relying
+  on it, not just the one language whose file happened to change) — folded into the same
+  cache-key suffix as the existing query and grammar-version fingerprints. See TODO.md's
+  "CA-cache key now folds in per-language Rust-side extraction source" entry for why
+  per-language granularity is sound here (and why a fully general `use`-import
+  reachability analysis was rejected as unreliable instead).
 - **Clojure import extraction silently dropped every `:as` alias.** `clojure.imports.scm`'s
   duplicate-matching (a "with alias" and a "without alias" pattern both matching the same
   aliased `[ns :as alias]` vector, since the grammar has no way to express "no `:as` follows"

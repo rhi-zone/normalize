@@ -306,21 +306,24 @@ impl Extractor {
         let grammar_name = support.grammar_name();
         warn_if_known_broken_grammar(grammar_name);
 
-        // Cache version encodes the extraction schema, include_private flag, a
-        // fingerprint of the `.scm` query content (tags/complexity/calls/imports/types),
-        // and the grammar `.so`'s own embedded build version. Bump the base string
-        // whenever the Symbol struct or post-processing logic changes in a way that
-        // invalidates existing cached results; the fingerprint/version suffix
-        // invalidates automatically whenever the query files or the compiled grammar
-        // itself change, so no manual bump is needed for either case.
+        // Cache version encodes the extraction schema and include_private flag. The
+        // suffix from `cache_version_suffix` covers the three things that can change
+        // extraction output without a schema change: `.scm` query content, the grammar
+        // `.so`'s embedded build version, and — as of the `lang_source_fingerprint`
+        // factor — the Rust-side extraction source (`build_signature`, `node_name`,
+        // `extract_imports`, etc. in `crates/normalize-languages/src/<lang>.rs`, plus
+        // shared modules that language relies on via trait defaults). All three
+        // invalidate automatically; only bump the base string below for a genuine
+        // `Symbol`/`CachedFileData` struct shape change (bincode layout) or a
+        // driver-level change to this extraction pipeline itself (not covered by any
+        // per-grammar fingerprint since it isn't grammar-specific).
         // Cross-file resolver results are not cached (resolver.is_none() guard below).
         // v2 (2026-07-15): Symbol gained a `complexity` field.
         // v3 (2026-08-14): Groovy's `build_signature` was fixed to skip leading
         // `annotation` children (`@Immutable class Point` was rendering its signature
-        // as `@Immutable` instead of `class Point {`). Per-language Rust logic changes
-        // like this are not covered by the query-fingerprint suffix below (that only
-        // tracks `.scm` file content and the grammar `.so`), so a manual bump is
-        // required to invalidate previously cached (wrong) signatures.
+        // as `@Immutable` instead of `class Point {`) — a one-time invalidation that
+        // predates `lang_source_fingerprint`; that class of fix no longer needs a
+        // manual bump going forward.
         let base_cache_ver = if self.options.include_private {
             "symbols-v3-all"
         } else {

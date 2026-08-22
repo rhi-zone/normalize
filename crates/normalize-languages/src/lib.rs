@@ -42,6 +42,7 @@ pub mod ecmascript;
 pub mod external_packages;
 pub mod ffi;
 mod grammar_loader;
+mod lang_source_fingerprint;
 pub mod parsers;
 pub mod query_predicates;
 mod registry;
@@ -245,6 +246,7 @@ pub mod zsh;
 
 // Re-exports (always available)
 pub use grammar_loader::{GrammarLoadError, GrammarLoader, known_broken_grammar};
+pub use lang_source_fingerprint::lang_source_fingerprint;
 pub use normalize_facts_core::Export;
 pub use query_predicates::satisfies_predicates;
 pub use registry::{

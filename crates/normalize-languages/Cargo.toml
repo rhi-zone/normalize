@@ -185,5 +185,8 @@ normalize-language-meta = { path = "../normalize-language-meta", version = "0.3.
 regex = "1"
 toml = { workspace = true }
 
+[build-dependencies]
+blake3.workspace = true
+
 [dev-dependencies]
 tokio = { workspace = true }

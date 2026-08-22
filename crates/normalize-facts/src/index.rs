@@ -122,8 +122,11 @@ struct CachedFileData {
 const SCHEMA_VERSION: i64 = 17;
 
 /// Bump when Rust-side extraction/post-processing logic changes in a way that
-/// invalidates cached results (struct shape, serialization layout, algorithm
-/// changes not driven by a `.scm` query file).
+/// invalidates cached results but isn't specific to one grammar (struct shape,
+/// serialization layout, driver-level pipeline changes in this file). A change
+/// scoped to one language's `crates/normalize-languages/src/<lang>.rs` (or a
+/// shared module it depends on) no longer needs a bump here — see
+/// `extr_ver_for_grammar`'s `lang_source_fingerprint` factor below.
 /// Bumped to "2" (2026-04-27): purge CA cache entries that may have been poisoned
 /// by the old bug where rebuilds without grammars loaded cached empty results.
 /// Bumped to "3" (2026-07-15): `ParsedSymbol`/`CachedFileData` gained a `complexity`
@@ -136,18 +139,25 @@ const SCHEMA_VERSION: i64 = 17;
 /// stale cache entries keyed only on this constant + grammar name, with no
 /// dependency on query content. Going forward, `.scm` edits invalidate
 /// automatically via the fingerprint; this constant only needs bumping again
-/// for genuine Rust-side extraction/schema changes.
+/// for genuine cross-language/schema changes (Rust-side per-language changes
+/// are covered automatically as of `lang_source_fingerprint` — see below).
 const EXTRACTOR_VERSION: &str = "4";
 
 /// Cache key version for a grammar: `EXTRACTOR_VERSION` plus a fingerprint of
-/// that grammar's `.scm` query content and its embedded `.so` build version, so
-/// editing any query file — or rebuilding the grammar itself against a different
-/// arborium version — automatically invalidates every persisted cache entry for it.
+/// that grammar's `.scm` query content, its embedded `.so` build version, and
+/// its Rust-side extraction source (`normalize_languages::lang_source_fingerprint`
+/// — `<lang>.rs` plus every shared module in `normalize-languages` that isn't
+/// gated behind another language's feature flag). Editing any query file,
+/// rebuilding the grammar against a different arborium version, or editing that
+/// language's `build_signature`/`node_name`/`extract_imports`/etc. (or a shared
+/// default it relies on) automatically invalidates every persisted cache entry
+/// for it.
 ///
-/// Returns `None` when the grammar's `.so` has no embedded version symbol (see
-/// `ca_cache::cache_version_suffix`); callers MUST treat that as "bypass the CA
-/// cache for this grammar" rather than caching under a fingerprint that can't
-/// prove two builds of the `.so` are equivalent.
+/// Returns `None` when the grammar's `.so` has no embedded version symbol, or
+/// when it has no known Rust-side language implementation (see
+/// `ca_cache::cache_version_suffix`); callers MUST treat either as "bypass the
+/// CA cache for this grammar" rather than caching under a fingerprint that
+/// can't prove two builds are equivalent.
 fn extr_ver_for_grammar(grammar: &str) -> Option<String> {
     crate::ca_cache::cache_version_suffix(grammar)
         .map(|suffix| format!("{EXTRACTOR_VERSION}-{suffix}"))
