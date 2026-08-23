@@ -1,10 +1,10 @@
 ---
 source: crates/normalize-cfg/tests/go_cfg.rs
-assertion_line: 100
+assertion_line: 104
 expression: mermaid
 ---
 flowchart TD
-    b0{"Branch<br/>lines 1-4"}
+    b0{"Branch<br/>lines 3-4"}
     b1(["exit"])
     b2["Statement<br/>lines 4-6"]
     b3["Statement<br/>lines 8-9"]

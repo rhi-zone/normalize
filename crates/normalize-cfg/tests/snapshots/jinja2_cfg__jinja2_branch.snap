@@ -1,5 +1,6 @@
 ---
 source: crates/normalize-cfg/tests/jinja2_cfg.rs
+assertion_line: 41
 expression: mermaid
 ---
 flowchart TD
@@ -7,7 +8,7 @@ flowchart TD
     b1(["exit"])
     b2["Statement<br/>lines 1-7"]
     b3["Statement<br/>line 7"]
-    b4["Statement<br/>lines 3-4"]
+    b4["Statement<br/>lines 5-6"]
 
     b0 -->|"true"| b2
     b0 -->|"false"| b4

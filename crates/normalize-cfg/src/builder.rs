@@ -61,6 +61,10 @@ impl Builder {
             defs: Vec::new(),
             uses: Vec::new(),
             effects: Vec::new(),
+            condition_byte_range: None,
+            all_arms_terminated: None,
+            arm_index: None,
+            is_default_arm: None,
         });
         id
     }
@@ -116,6 +120,11 @@ enum CaptureKind {
     ExitBreak,
     ExitContinue,
     ExitThrow,
+    /// Rust `?` try-operator: an early-return-with-conversion on the Err/None
+    /// path (`@cfg.exit.try_operator`). Unlike `ExitThrow`, this does NOT
+    /// terminate the enclosing block — the Ok/Some path falls through
+    /// normally, so it is handled as a side exceptional edge, not a hard exit.
+    ExitTryOperator,
     /// Type node of the thrown exception (`@cfg.exit.throw.type`).
     ExitThrowType,
     /// Type node of a caught exception per catch clause (`@cfg.try.catch.type`).
@@ -158,6 +167,7 @@ fn parse_capture_name(name: &str) -> Option<CaptureKind> {
         "cfg.exit.break" => Some(CaptureKind::ExitBreak),
         "cfg.exit.continue" => Some(CaptureKind::ExitContinue),
         "cfg.exit.throw" => Some(CaptureKind::ExitThrow),
+        "cfg.exit.try_operator" => Some(CaptureKind::ExitTryOperator),
         "cfg.exit.throw.type" => Some(CaptureKind::ExitThrowType),
         "cfg.try.catch.type" => Some(CaptureKind::TryCatchType),
         "cfg.def" => Some(CaptureKind::Def),
@@ -192,8 +202,13 @@ struct ClassifiedNode {
     /// For Loop: optional condition and body byte ranges.
     loop_condition: Option<Range<usize>>,
     loop_body: Option<Range<usize>>,
+    /// For Match: the scrutinee (matched value) byte range (`@cfg.match.scrutinee`).
+    match_scrutinee: Option<Range<usize>>,
     /// For Match: list of arm byte ranges.
     match_arms: Vec<Range<usize>>,
+    /// For Match: whether each arm (parallel to `match_arms`) is a default/wildcard
+    /// arm (Rust `_` pattern, TS `switch_default`).
+    match_arm_defaults: Vec<bool>,
     /// For Try: body/catch/finally byte ranges.
     try_body: Option<Range<usize>>,
     try_catches: Vec<Range<usize>>,
@@ -203,6 +218,95 @@ struct ClassifiedNode {
     /// For Try: catch type strings per catch clause (indexed parallel to try_catches).
     /// Each entry holds the set of type names for the corresponding catch block.
     try_catch_types: Vec<Vec<String>>,
+}
+
+impl ClassifiedNode {
+    fn new(kind: CaptureKind, byte_range: Range<usize>, source: &[u8]) -> Self {
+        let start_line = byte_offset_to_line(source, byte_range.start);
+        let end_line = byte_offset_to_line(source, byte_range.end);
+        Self {
+            kind,
+            byte_range,
+            start_line,
+            end_line,
+            branch_condition: None,
+            branch_then: None,
+            branch_else: None,
+            loop_condition: None,
+            loop_body: None,
+            match_scrutinee: None,
+            match_arms: Vec::new(),
+            match_arm_defaults: Vec::new(),
+            try_body: None,
+            try_catches: Vec::new(),
+            try_finally: None,
+            throw_type: None,
+            try_catch_types: Vec::new(),
+        }
+    }
+}
+
+/// Apply a single named sub-capture to a [`ClassifiedNode`] being assembled.
+/// Shared between the primary-grouped path (a sub-capture that arrived in the
+/// same tree-sitter match as its `@cfg.*` primary) and the orphan-attachment
+/// path (a sub-capture from a match with no primary of its own — see
+/// `attach_orphan_try_captures`).
+fn apply_sub_capture(
+    cn: &mut ClassifiedNode,
+    name: &str,
+    sub_start: usize,
+    sub_end: usize,
+    source: &[u8],
+) {
+    let cr = sub_start..sub_end;
+    match name {
+        "cfg.branch.condition" => cn.branch_condition = Some(cr),
+        "cfg.branch.then" => cn.branch_then = Some(cr),
+        "cfg.branch.else" => cn.branch_else = Some(cr),
+        "cfg.loop.condition" => cn.loop_condition = Some(cr),
+        "cfg.loop.body" => cn.loop_body = Some(cr),
+        "cfg.match.scrutinee" => cn.match_scrutinee = Some(cr),
+        "cfg.try.body" => cn.try_body = Some(cr),
+        "cfg.try.catch" => {
+            cn.try_catches.push(cr);
+            cn.try_catch_types.push(Vec::new());
+        }
+        "cfg.try.finally" => cn.try_finally = Some(cr),
+        "cfg.exit.throw.type" => {
+            let type_text = String::from_utf8_lossy(&source[sub_start..sub_end]).into_owned();
+            cn.throw_type = Some(type_text);
+        }
+        "cfg.try.catch.type" => {
+            let type_text = String::from_utf8_lossy(&source[sub_start..sub_end]).into_owned();
+            if let Some(last) = cn.try_catch_types.last_mut() {
+                last.push(type_text);
+            }
+        }
+        // "cfg.match.arm" / "cfg.match.arm.pattern" / "cfg.match.arm.default" are
+        // handled specially by the caller (they need to be paired with each
+        // other within the same match, not applied independently — see
+        // the primary-grouping loop in `build`).
+        _ => {}
+    }
+}
+
+/// Find the innermost `@cfg.try` node (by byte-range containment) enclosing
+/// `[start, end)`. Used to re-attach catch/finally captures that arrived in
+/// their own primary-less tree-sitter match (many `.cfg.scm` files declare
+/// `(catch_clause) @cfg.try.catch` as an independent top-level pattern rather
+/// than nesting it inside the `@cfg.try` pattern, so tree-sitter never gives
+/// it a `cfg.try` primary of its own).
+fn find_enclosing_try(
+    nodes: &mut [ClassifiedNode],
+    start: usize,
+    end: usize,
+) -> Option<&mut ClassifiedNode> {
+    nodes
+        .iter_mut()
+        .filter(|n| {
+            n.kind == CaptureKind::Try && n.byte_range.start <= start && n.byte_range.end >= end
+        })
+        .min_by_key(|n| n.byte_range.end - n.byte_range.start)
 }
 
 // ---------------------------------------------------------------------------
@@ -245,133 +349,225 @@ pub fn build(
     let capture_names = query.capture_names().to_vec();
 
     // First pass: collect all "structural" nodes (branch/loop/match/try) and their sub-captures.
-    // We'll build a flat list of events sorted by byte offset.
-    let mut structural_nodes: Vec<ClassifiedNode> = Vec::new();
+    //
+    // tree-sitter emits ONE match per occurrence of a repeated child pattern — e.g. a
+    // `(match_block (match_arm) @cfg.match.arm)` pattern produces one match per arm, each
+    // carrying the SAME primary `@cfg.match` node — so a naive "one ClassifiedNode per
+    // match, dedup by primary start byte" approach silently keeps only the first arm and
+    // drops the rest. We instead GROUP raw matches by their primary node's byte range and
+    // merge all their sub-captures together.
+    //
+    // Separately, many `.cfg.scm` files declare catch/finally as an independent top-level
+    // pattern — `(catch_clause) @cfg.try.catch` with no enclosing `@cfg.try` in the same
+    // pattern definition — so those matches have NO primary capture at all and were
+    // previously dropped entirely (confirmed empirically: TS/Java try/catch fixtures
+    // produce zero Catch blocks). We collect these as "orphans" and re-attach them to
+    // their innermost enclosing `@cfg.try` node by byte-range containment below.
+    const PRIMARY_CAPTURES: &[&str] = &[
+        "cfg.branch",
+        "cfg.loop",
+        "cfg.match",
+        "cfg.try",
+        "cfg.exit.return",
+        "cfg.exit.break",
+        "cfg.exit.continue",
+        "cfg.exit.throw",
+        "cfg.exit.try_operator",
+    ];
 
-    // Collect match data: (primary_capture_name_idx, primary_node_range, sub_captures)
-    // We collect into owned structures so we can release the borrow from the streaming iterator.
-    struct MatchData {
-        primary_name_idx: usize,
-        primary_start_byte: usize,
-        primary_end_byte: usize,
-        primary_start_row: usize,
-        primary_end_row: usize,
-        sub_captures: Vec<(usize, usize, usize)>, // (name_idx, start_byte, end_byte)
+    struct RawMatch {
+        captures: Vec<(usize, usize, usize)>, // (name_idx, start_byte, end_byte)
     }
 
-    let mut raw_matches: Vec<MatchData> = Vec::new();
+    let mut raw_matches: Vec<RawMatch> = Vec::new();
     let mut matches_iter = cursor.matches(&query, tree.root_node(), source);
     while let Some(m) = matches_iter.next() {
-        let primary = m.captures.iter().find(|c| {
-            let name = capture_names[c.index as usize];
-            matches!(
-                name,
-                "cfg.branch"
-                    | "cfg.loop"
-                    | "cfg.match"
-                    | "cfg.try"
-                    | "cfg.exit.return"
-                    | "cfg.exit.break"
-                    | "cfg.exit.continue"
-                    | "cfg.exit.throw"
-            )
-        });
-        let Some(primary_cap) = primary else {
-            continue;
-        };
-        let pnode = primary_cap.node;
-        let subs: Vec<_> = m
+        let captures = m
             .captures
             .iter()
             .map(|c| (c.index as usize, c.node.start_byte(), c.node.end_byte()))
             .collect();
-        raw_matches.push(MatchData {
-            primary_name_idx: primary_cap.index as usize,
-            primary_start_byte: pnode.start_byte(),
-            primary_end_byte: pnode.end_byte(),
-            primary_start_row: pnode.start_position().row,
-            primary_end_row: pnode.end_position().row,
-            sub_captures: subs,
-        });
+        raw_matches.push(RawMatch { captures });
     }
     drop(matches_iter);
 
+    let mut grouped: std::collections::BTreeMap<(usize, usize), ClassifiedNode> =
+        std::collections::BTreeMap::new();
+
+    /// A catch/finally capture that arrived without a `@cfg.try` primary in its own
+    /// match, pending containment-based attachment to its enclosing try node.
+    struct OrphanTry {
+        catch: Option<(usize, usize)>,
+        catch_types: Vec<String>,
+        finally: Option<(usize, usize)>,
+    }
+    let mut orphan_tries: Vec<OrphanTry> = Vec::new();
+    // `cfg.try.catch.type` captures that arrived in a match with no `cfg.try.catch` of
+    // their own (some grammars declare the type capture as yet another independent
+    // pattern, e.g. C++ `catch (const T& e)` and Python `except Exception`). Re-attached
+    // to whichever already-collected catch range contains them, after all catches (both
+    // primary-grouped and orphan-attached) are in place.
+    let mut orphan_catch_types: Vec<(usize, usize)> = Vec::new();
+
     for mat in &raw_matches {
-        let primary_name = capture_names[mat.primary_name_idx];
-        let Some(kind) = parse_capture_name(primary_name) else {
-            continue;
-        };
+        let primary = mat
+            .captures
+            .iter()
+            .find(|(idx, _, _)| PRIMARY_CAPTURES.contains(&capture_names[*idx]));
 
-        let start = mat.primary_start_byte;
-        let end = mat.primary_end_byte;
+        if let Some(&(p_idx, p_start, p_end)) = primary {
+            if p_start < body_range.start || p_end > body_range.end {
+                continue;
+            }
+            let Some(kind) = parse_capture_name(capture_names[p_idx]) else {
+                continue;
+            };
+            let entry = grouped
+                .entry((p_start, p_end))
+                .or_insert_with(|| ClassifiedNode::new(kind, p_start..p_end, source));
 
-        // Skip nodes outside body range
-        if start < body_range.start || end > body_range.end {
-            continue;
-        }
+            // Match arms need pairing with their own `.pattern`/`.default` marker
+            // within this same match (each arm is its own match, see above), so
+            // handle them here rather than via the generic per-capture dispatch.
+            let arm_cap = mat
+                .captures
+                .iter()
+                .find(|(idx, _, _)| capture_names[*idx] == "cfg.match.arm");
+            if let Some(&(_, a_start, a_end)) = arm_cap {
+                let is_default = mat
+                    .captures
+                    .iter()
+                    .any(|(idx, _, _)| capture_names[*idx] == "cfg.match.arm.default")
+                    || mat
+                        .captures
+                        .iter()
+                        .find(|(idx, _, _)| capture_names[*idx] == "cfg.match.arm.pattern")
+                        .is_some_and(|&(_, ps, pe)| &source[ps..pe] == b"_");
+                entry.match_arms.push(a_start..a_end);
+                entry.match_arm_defaults.push(is_default);
+            }
 
-        let start_line = mat.primary_start_row as u32 + 1;
-        let end_line = mat.primary_end_row as u32 + 1;
-
-        let mut cn = ClassifiedNode {
-            kind,
-            byte_range: start..end,
-            start_line,
-            end_line,
-            branch_condition: None,
-            branch_then: None,
-            branch_else: None,
-            loop_condition: None,
-            loop_body: None,
-            match_arms: Vec::new(),
-            try_body: None,
-            try_catches: Vec::new(),
-            try_finally: None,
-            throw_type: None,
-            try_catch_types: Vec::new(),
-        };
-
-        // Collect sub-captures
-        for &(name_idx, sub_start, sub_end) in &mat.sub_captures {
-            let name = capture_names[name_idx];
-            let cr = sub_start..sub_end;
-            match name {
-                "cfg.branch.condition" => cn.branch_condition = Some(cr),
-                "cfg.branch.then" => cn.branch_then = Some(cr),
-                "cfg.branch.else" => cn.branch_else = Some(cr),
-                "cfg.loop.condition" => cn.loop_condition = Some(cr),
-                "cfg.loop.body" => cn.loop_body = Some(cr),
-                "cfg.match.arm" => cn.match_arms.push(cr),
-                "cfg.try.body" => cn.try_body = Some(cr),
-                "cfg.try.catch" => {
-                    cn.try_catches.push(cr);
-                    // Ensure parallel try_catch_types has an entry for this catch block.
-                    cn.try_catch_types.push(Vec::new());
+            for &(idx, s, e) in &mat.captures {
+                if idx == p_idx {
+                    continue;
                 }
-                "cfg.try.finally" => cn.try_finally = Some(cr),
-                "cfg.exit.throw.type" => {
-                    let type_text =
-                        String::from_utf8_lossy(&source[sub_start..sub_end]).into_owned();
-                    cn.throw_type = Some(type_text);
+                let name = capture_names[idx];
+                if matches!(
+                    name,
+                    "cfg.match.arm" | "cfg.match.arm.pattern" | "cfg.match.arm.default"
+                ) {
+                    continue; // handled above
                 }
-                "cfg.try.catch.type" => {
-                    // Associate with the most recently seen catch block.
-                    let type_text =
-                        String::from_utf8_lossy(&source[sub_start..sub_end]).into_owned();
-                    if let Some(last) = cn.try_catch_types.last_mut() {
-                        last.push(type_text);
-                    }
-                }
-                _ => {}
+                apply_sub_capture(entry, name, s, e, source);
+            }
+        } else {
+            let catch = mat
+                .captures
+                .iter()
+                .find(|(idx, _, _)| capture_names[*idx] == "cfg.try.catch")
+                .map(|&(_, s, e)| (s, e));
+            let finally = mat
+                .captures
+                .iter()
+                .find(|(idx, _, _)| capture_names[*idx] == "cfg.try.finally")
+                .map(|&(_, s, e)| (s, e));
+            let type_ranges: Vec<(usize, usize)> = mat
+                .captures
+                .iter()
+                .filter(|(idx, _, _)| capture_names[*idx] == "cfg.try.catch.type")
+                .map(|&(_, s, e)| (s, e))
+                .collect();
+
+            if catch.is_none() && finally.is_none() && type_ranges.is_empty() {
+                continue;
+            }
+            if catch.is_some() || finally.is_some() {
+                let catch_types = if catch.is_some() {
+                    type_ranges
+                        .iter()
+                        .map(|&(s, e)| String::from_utf8_lossy(&source[s..e]).into_owned())
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                orphan_tries.push(OrphanTry {
+                    catch,
+                    catch_types,
+                    finally,
+                });
+            } else {
+                // A match with only a catch-type capture (no catch/finally of its own) —
+                // attach by containment against already-collected catch ranges below.
+                orphan_catch_types.extend(type_ranges);
             }
         }
-
-        structural_nodes.push(cn);
     }
 
-    // Sort by start byte and deduplicate (tree-sitter can produce duplicate matches).
+    let mut structural_nodes: Vec<ClassifiedNode> = grouped.into_values().collect();
     structural_nodes.sort_by_key(|n| n.byte_range.start);
-    structural_nodes.dedup_by_key(|n| n.byte_range.start);
+    for n in &mut structural_nodes {
+        // Keep arms (with their paired default-ness) in document order.
+        let mut paired: Vec<(Range<usize>, bool)> = n
+            .match_arms
+            .drain(..)
+            .zip(n.match_arm_defaults.drain(..))
+            .collect();
+        paired.sort_by_key(|(r, _)| r.start);
+        for (r, d) in paired {
+            n.match_arms.push(r);
+            n.match_arm_defaults.push(d);
+        }
+    }
+
+    // Re-attach orphan catch/finally captures to their innermost enclosing @cfg.try node.
+    for orphan in orphan_tries {
+        if let Some((os, oe)) = orphan.catch
+            && let Some(try_node) = find_enclosing_try(&mut structural_nodes, os, oe)
+        {
+            try_node.try_catches.push(os..oe);
+            try_node.try_catch_types.push(orphan.catch_types);
+        }
+        if let Some((os, oe)) = orphan.finally
+            && let Some(try_node) = find_enclosing_try(&mut structural_nodes, os, oe)
+        {
+            try_node.try_finally = Some(os..oe);
+        }
+    }
+    // Keep catches (with their parallel types) in document order per try node.
+    for n in &mut structural_nodes {
+        if !n.try_catches.is_empty() {
+            let mut paired: Vec<(Range<usize>, Vec<String>)> = n
+                .try_catches
+                .drain(..)
+                .zip(n.try_catch_types.drain(..))
+                .collect();
+            paired.sort_by_key(|(r, _)| r.start);
+            for (r, t) in paired {
+                n.try_catches.push(r);
+                n.try_catch_types.push(t);
+            }
+        }
+    }
+    // Re-attach orphan catch-type captures to whichever catch range contains them.
+    for (ts, te) in orphan_catch_types {
+        let type_text = String::from_utf8_lossy(&source[ts..te]).into_owned();
+        for n in structural_nodes
+            .iter_mut()
+            .filter(|n| n.kind == CaptureKind::Try)
+        {
+            let best = n
+                .try_catches
+                .iter()
+                .enumerate()
+                .filter(|(_, cr)| cr.start <= ts && cr.end >= te)
+                .min_by_key(|(_, cr)| cr.end - cr.start)
+                .map(|(i, _)| i);
+            if let Some(i) = best {
+                n.try_catch_types[i].push(type_text);
+                break;
+            }
+        }
+    }
 
     // Filter out nested structural nodes — keep only top-level ones within the body.
     // A node is top-level if no other structural node's range fully contains it.
@@ -782,6 +978,22 @@ fn build_sequence(
                 b.add_exception_edge(current, exit, node.throw_type.clone());
                 terminated = true;
             }
+            CaptureKind::ExitTryOperator => {
+                let cur_block = b.block_mut(current);
+                if cur_block.byte_range.is_empty() {
+                    cur_block.byte_range = node.byte_range.clone();
+                    cur_block.start_line = node.start_line;
+                    cur_block.end_line = node.end_line;
+                } else {
+                    cur_block.byte_range.end = node.byte_range.end;
+                    cur_block.end_line = node.end_line;
+                }
+                // `?` is early-return-with-conversion on the Err/None path, not a hard
+                // exit like `return`/`throw`: add the exceptional edge to function exit,
+                // but do NOT mark the block terminated — the Ok/Some path falls through
+                // and subsequent statements remain reachable.
+                b.add_exception_edge(current, exit, None);
+            }
             _ => {}
         }
 
@@ -829,6 +1041,7 @@ fn build_branch(
             bb.end_line = node.start_line; // just the header line
         }
         bb.kind = BlockKind::Branch;
+        bb.condition_byte_range = node.branch_condition.clone();
     }
 
     // Then arm.
@@ -948,13 +1161,14 @@ fn build_match(
             mb.end_line = node.start_line;
         }
         mb.kind = BlockKind::Branch;
+        mb.condition_byte_range = node.match_scrutinee.clone();
     }
 
     let join = b.alloc_block(BlockKind::Statement, 0..0, node.end_line);
-    let mut all_arms_terminated = !node.match_arms.is_empty();
 
     if node.match_arms.is_empty() {
-        // No arms captured — just connect match to join.
+        // No arms captured — just connect match to join. Leave `all_arms_terminated`
+        // unset: with no arms there's nothing whose convergence is meaningful.
         b.add_edge(match_block, join, EdgeKind::Fallthrough);
         return SequenceResult {
             tail: join,
@@ -962,9 +1176,13 @@ fn build_match(
         };
     }
 
-    for arm_range in &node.match_arms {
+    let mut all_arms_terminated = true;
+
+    for (i, arm_range) in node.match_arms.iter().enumerate() {
         let arm_line = byte_offset_to_line(source, arm_range.start);
         let arm_block = b.alloc_block(BlockKind::Statement, 0..0, arm_line);
+        b.block_mut(arm_block).arm_index = Some(i as u32);
+        b.block_mut(arm_block).is_default_arm = node.match_arm_defaults.get(i).copied();
         b.add_edge(match_block, arm_block, EdgeKind::ConditionalTrue);
 
         let arm_top_level = extract_top_level_in_range_raw(arm_range, body_range);
@@ -976,6 +1194,8 @@ fn build_match(
             all_arms_terminated = false;
         }
     }
+
+    b.block_mut(match_block).all_arms_terminated = Some(all_arms_terminated);
 
     SequenceResult {
         tail: join,
@@ -1092,6 +1312,27 @@ fn extract_top_level_in_range(
     // flow within arms is represented as a single Statement block covering the arm body.
     // Full recursive CFG support requires re-running the query within each sub-range,
     // which is deferred to a follow-up — the outer query already handles flat structures.
+    //
+    // INVESTIGATED AND SKIPPED: capturing `&&`/`||`/ternary as implicit branches
+    // (short-circuit control flow) here. `?` (item 1, see CaptureKind::ExitTryOperator)
+    // works as a top-level capture because it's a single control-transfer point with no
+    // body to descend into — it just adds a side edge. `&&`/`||`/ternary are structurally
+    // different: they need a real THEN/ELSE split (skip vs. evaluate the right operand /
+    // the untaken ternary arm), and they almost always appear nested inside a larger
+    // expression this builder never walks into — a `let` initializer, a call argument, a
+    // return value, the condition of an already-captured `@cfg.branch` (whose condition
+    // sub-range is never walked as a body, so a `&&` inside `if a && b` is invisible no
+    // matter what). Only a bare `a && b;` expression-statement would land as a genuine
+    // top-level node the way `?` does, and that's not an idiomatic shape real code takes
+    // — so a query capture for this would fire almost exclusively on nested cases this
+    // flat, non-recursive builder can't represent without fragmenting the surrounding
+    // statement into misleading half-blocks (e.g. `let x = compute_a() && compute_b();`
+    // would split into blocks that don't correspond to anything a reader would recognize
+    // as "before" and "after" the `&&`). This is a real gap (branch counts stay
+    // undercounted for both languages), but forcing it into the current architecture
+    // would trade a clean gap for a confusing wrong answer. Revisit once the builder
+    // gains real recursion into expression sub-ranges (the same prerequisite this
+    // function's own stub-ness already calls out).
     Vec::new()
 }
 

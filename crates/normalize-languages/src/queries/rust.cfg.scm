@@ -26,7 +26,9 @@
 (match_expression
   value: (_) @cfg.match.scrutinee
   body: (match_block
-    (match_arm) @cfg.match.arm
+    (match_arm
+      pattern: (_) @cfg.match.arm.pattern
+    ) @cfg.match.arm
   )
 ) @cfg.match
 
@@ -65,6 +67,12 @@
 (break_expression) @cfg.exit.break
 
 (continue_expression) @cfg.exit.continue
+
+; `?` (try-operator): early-return-with-conversion on the Err/None path.
+; Unlike panic!/throw, the Ok/Some path falls through normally — see
+; CaptureKind::ExitTryOperator in normalize-cfg's builder for the non-terminating
+; handling this requires.
+(try_expression) @cfg.exit.try_operator
 
 ; panic!, todo!, unreachable! — treat as throw
 (macro_invocation

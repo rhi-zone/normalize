@@ -20,6 +20,17 @@ struct CfgBlockRow {
     byte_end: usize,
     start_line: u32,
     end_line: u32,
+    /// Byte range of the branch condition / match scrutinee, if this is a
+    /// `Branch`-kind block and the query captured one.
+    condition_byte_start: Option<i64>,
+    condition_byte_end: Option<i64>,
+    /// For a match/switch head block: whether every arm terminates
+    /// independently vs. converging on a shared join.
+    all_arms_terminated: Option<bool>,
+    /// For a match/switch arm block: its 0-based position among the arms.
+    arm_index: Option<u32>,
+    /// For a match/switch arm block: whether it's the default/wildcard arm.
+    is_default_arm: Option<bool>,
 }
 
 /// A single CFG edge row ready for DB insertion.
@@ -564,6 +575,33 @@ impl FileIndex {
             conn.execute("ALTER TABLE symbols ADD COLUMN docstring TEXT", ())
                 .await
                 .ok(); // ignore "duplicate column" error on fresh DBs
+            conn.execute(
+                "ALTER TABLE cfg_blocks ADD COLUMN condition_byte_start INTEGER",
+                (),
+            )
+            .await
+            .ok(); // ignore "duplicate column" error on fresh DBs
+            conn.execute(
+                "ALTER TABLE cfg_blocks ADD COLUMN condition_byte_end INTEGER",
+                (),
+            )
+            .await
+            .ok(); // ignore "duplicate column" error on fresh DBs
+            conn.execute(
+                "ALTER TABLE cfg_blocks ADD COLUMN all_arms_terminated INTEGER",
+                (),
+            )
+            .await
+            .ok(); // ignore "duplicate column" error on fresh DBs
+            conn.execute("ALTER TABLE cfg_blocks ADD COLUMN arm_index INTEGER", ())
+                .await
+                .ok(); // ignore "duplicate column" error on fresh DBs
+            conn.execute(
+                "ALTER TABLE cfg_blocks ADD COLUMN is_default_arm INTEGER",
+                (),
+            )
+            .await
+            .ok(); // ignore "duplicate column" error on fresh DBs
             conn.execute("ALTER TABLE imports ADD COLUMN resolved_file TEXT", ())
                 .await
                 .ok(); // ignore "duplicate column" error on fresh DBs
@@ -725,6 +763,11 @@ impl FileIndex {
                 byte_end INTEGER NOT NULL,
                 start_line INTEGER NOT NULL,
                 end_line INTEGER NOT NULL,
+                condition_byte_start INTEGER,
+                condition_byte_end INTEGER,
+                all_arms_terminated INTEGER,
+                arm_index INTEGER,
+                is_default_arm INTEGER,
                 UNIQUE(file, function_qname, function_start_line, block_id)
             )",
             (),
@@ -3240,7 +3283,7 @@ impl FileIndex {
             // Insert CFG blocks
             for blk in &data.cfg.blocks {
                 self.conn.execute(
-                    "INSERT OR IGNORE INTO cfg_blocks (file, function_qname, function_start_line, block_id, kind, byte_start, byte_end, start_line, end_line) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    "INSERT OR IGNORE INTO cfg_blocks (file, function_qname, function_start_line, block_id, kind, byte_start, byte_end, start_line, end_line, condition_byte_start, condition_byte_end, all_arms_terminated, arm_index, is_default_arm) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
                     params![
                         data.file_path.clone(),
                         blk.function_qname.clone(),
@@ -3251,6 +3294,11 @@ impl FileIndex {
                         blk.byte_end as i64,
                         blk.start_line as i64,
                         blk.end_line as i64,
+                        blk.condition_byte_start,
+                        blk.condition_byte_end,
+                        blk.all_arms_terminated.map(|b| b as i64),
+                        blk.arm_index.map(|i| i as i64),
+                        blk.is_default_arm.map(|b| b as i64),
                     ],
                 ).await?;
             }
@@ -3637,7 +3685,7 @@ impl FileIndex {
                 );
                 for blk in &cfg_data.blocks {
                     self.conn.execute(
-                        "INSERT OR IGNORE INTO cfg_blocks (file, function_qname, function_start_line, block_id, kind, byte_start, byte_end, start_line, end_line) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                        "INSERT OR IGNORE INTO cfg_blocks (file, function_qname, function_start_line, block_id, kind, byte_start, byte_end, start_line, end_line, condition_byte_start, condition_byte_end, all_arms_terminated, arm_index, is_default_arm) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
                         params![
                             file_path.clone(),
                             blk.function_qname.clone(),
@@ -3648,6 +3696,11 @@ impl FileIndex {
                             blk.byte_end as i64,
                             blk.start_line as i64,
                             blk.end_line as i64,
+                            blk.condition_byte_start,
+                            blk.condition_byte_end,
+                            blk.all_arms_terminated.map(|b| b as i64),
+                            blk.arm_index.map(|i| i as i64),
+                            blk.is_default_arm.map(|b| b as i64),
                         ],
                     ).await?;
                 }
@@ -4573,6 +4626,11 @@ fn build_cfg_data_for_file(
                 byte_end: blk.byte_range.end,
                 start_line: blk.start_line,
                 end_line: blk.end_line,
+                condition_byte_start: blk.condition_byte_range.as_ref().map(|r| r.start as i64),
+                condition_byte_end: blk.condition_byte_range.as_ref().map(|r| r.end as i64),
+                all_arms_terminated: blk.all_arms_terminated,
+                arm_index: blk.arm_index,
+                is_default_arm: blk.is_default_arm,
             });
             for def in &blk.defs {
                 all_defs.push(CfgDefRow {

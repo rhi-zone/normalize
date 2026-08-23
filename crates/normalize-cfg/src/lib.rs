@@ -201,6 +201,23 @@ pub struct BasicBlock {
     pub uses: Vec<UseSite>,
     /// Side-effecting constructs within this block (await, defer, yield, acquire, release, send, receive).
     pub effects: Vec<Effect>,
+    /// For `Branch`/match-head blocks: the byte range of the tested expression —
+    /// the `if`/`while` condition (`@cfg.branch.condition`) or `match`/`switch`
+    /// scrutinee (`@cfg.match.scrutinee`). `None` for all other block kinds, or
+    /// when the query didn't capture a condition/scrutinee sub-range.
+    pub condition_byte_range: Option<Range<usize>>,
+    /// For the head block of a `match`/`switch` construct: whether every arm
+    /// terminates independently (`Some(true)`) or at least one arm falls through
+    /// to a shared join block (`Some(false)`). `None` for non-match blocks, or a
+    /// match with no captured arms.
+    pub all_arms_terminated: Option<bool>,
+    /// For a match/switch arm block: its 0-based position among the arms of the
+    /// enclosing match. `None` for non-arm blocks.
+    pub arm_index: Option<u32>,
+    /// For a match/switch arm block: whether it is the default/wildcard arm
+    /// (Rust `_` pattern, TS/Java `switch_default`/`default:`). `None` for
+    /// non-arm blocks.
+    pub is_default_arm: Option<bool>,
 }
 
 // ---------------------------------------------------------------------------

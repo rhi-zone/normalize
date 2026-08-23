@@ -1,0 +1,11 @@
+---
+source: crates/normalize-cfg/tests/rust_cfg.rs
+assertion_line: 165
+expression: mermaid
+---
+flowchart TD
+    b0(["entry"])
+    b1(["exit"])
+
+    b0 -->|"exception"| b1
+    b0 --> b1

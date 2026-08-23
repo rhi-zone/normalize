@@ -1,13 +1,21 @@
 ---
 source: crates/normalize-cfg/tests/typescript_cfg.rs
+assertion_line: 121
 expression: mermaid
 ---
 flowchart TD
     b0["Statement<br/>lines 1-2"]
     b1(["exit"])
-    b2["Statement<br/>lines 11-12"]
+    b2["Statement<br/>line 11"]
     b3["Statement<br/>lines 2-7"]
+    b4["/Catch<br/>lines 7-9\\"]
+    b5["Statement<br/>lines 9-11"]
+    b6["Statement<br/>lines 11-12"]
 
     b0 --> b3
     b3 --> b2
-    b2 --> b1
+    b0 -->|"exception"| b4
+    b4 --> b2
+    b2 --> b5
+    b5 --> b6
+    b6 --> b1

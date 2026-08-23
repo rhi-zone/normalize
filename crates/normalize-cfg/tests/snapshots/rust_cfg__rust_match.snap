@@ -1,5 +1,6 @@
 ---
 source: crates/normalize-cfg/tests/rust_cfg.rs
+assertion_line: 118
 expression: mermaid
 ---
 flowchart TD
@@ -7,7 +8,16 @@ flowchart TD
     b1(["exit"])
     b2["Statement<br/>lines 7-8"]
     b3["Statement<br/>line 3"]
+    b4["Statement<br/>line 4"]
+    b5["Statement<br/>line 5"]
+    b6["Statement<br/>line 6"]
 
     b0 -->|"true"| b3
     b3 --> b2
+    b0 -->|"true"| b4
+    b4 --> b2
+    b0 -->|"true"| b5
+    b5 --> b2
+    b0 -->|"true"| b6
+    b6 --> b2
     b2 --> b1

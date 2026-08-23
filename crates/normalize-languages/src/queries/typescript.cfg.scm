@@ -36,7 +36,7 @@
 (switch_statement
   value: (_) @cfg.match.scrutinee
   body: (switch_body
-    (switch_default) @cfg.match.arm
+    (switch_default) @cfg.match.arm @cfg.match.arm.default
   )
 ) @cfg.match
 

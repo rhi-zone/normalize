@@ -1,14 +1,21 @@
 ---
 source: crates/normalize-cfg/tests/java_cfg.rs
-assertion_line: 125
+assertion_line: 129
 expression: mermaid
 ---
 flowchart TD
-    b0["Statement<br/>lines 1-3"]
+    b0["Statement<br/>lines 2-3"]
     b1(["exit"])
-    b2["Statement<br/>lines 12-14"]
+    b2["Statement<br/>line 12"]
     b3["Statement<br/>lines 3-8"]
+    b4["/Catch<br/>lines 8-10\\"]
+    b5["Statement<br/>lines 10-12"]
+    b6["Statement<br/>lines 12-13"]
 
     b0 --> b3
     b3 --> b2
-    b2 --> b1
+    b0 -->|"exception: Exception"| b4
+    b4 --> b2
+    b2 --> b5
+    b5 --> b6
+    b6 --> b1
