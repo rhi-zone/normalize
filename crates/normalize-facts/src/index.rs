@@ -4496,26 +4496,37 @@ fn build_cfg_data_for_file(
     let mut candidates: Vec<FuncCandidate> = Vec::new();
     use streaming_iterator::StreamingIterator as _;
     while let Some(mat) = matches_iter.next() {
-        for cap in mat.captures {
-            let cap_name = capture_names[cap.index as usize];
-            if cap_name.starts_with("name.definition.function")
-                || cap_name.starts_with("name.definition.method")
-                || cap_name == "name.definition"
-            {
-                let func_name = cap
-                    .node
-                    .utf8_text(source_bytes)
-                    .unwrap_or("<unknown>")
-                    .to_string();
-                let def_node = cap.node.parent().unwrap_or(cap.node);
-                candidates.push(FuncCandidate {
-                    name: func_name,
-                    start_byte: def_node.start_byte(),
-                    end_byte: def_node.end_byte(),
-                    start_line: def_node.start_position().row as u32 + 1,
-                });
-            }
-        }
+        // The actual `.tags.scm` vocabulary (verified against every bundled tags query,
+        // e.g. `(function_item name: (identifier) @name) @definition.function`) captures
+        // the definition node and its name as two SEPARATE captures within the same
+        // match — never as a single combined `name.definition.function` capture. Pair
+        // them by match rather than searching for a capture name that never exists.
+        let def_cap = mat.captures.iter().find(|c| {
+            let n = capture_names[c.index as usize];
+            n.starts_with("definition.function") || n.starts_with("definition.method")
+        });
+        let Some(def_cap) = def_cap else {
+            continue;
+        };
+        let name_cap = mat
+            .captures
+            .iter()
+            .find(|c| capture_names[c.index as usize] == "name");
+        let Some(name_cap) = name_cap else {
+            continue;
+        };
+        let func_name = name_cap
+            .node
+            .utf8_text(source_bytes)
+            .unwrap_or("<unknown>")
+            .to_string();
+        let def_node = def_cap.node;
+        candidates.push(FuncCandidate {
+            name: func_name,
+            start_byte: def_node.start_byte(),
+            end_byte: def_node.end_byte(),
+            start_line: def_node.start_position().row as u32 + 1,
+        });
     }
     drop(matches_iter);
 
