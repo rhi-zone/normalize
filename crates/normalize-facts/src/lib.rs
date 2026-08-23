@@ -9,6 +9,7 @@
 
 mod ca_cache;
 pub mod cfg_dataflow;
+pub mod cfg_dominators;
 pub mod extract;
 pub mod extraction_fixtures;
 mod index;
