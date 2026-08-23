@@ -119,6 +119,13 @@ deleted.
   override — Groovy is the only language in the workspace with both a leading
   annotation-as-child grammar shape and no override, so this is believed to be a
   single-language fix, not a shared-path fix.
+  **Update (2026-08-23):** the manual `symbols-v2-*` -> `symbols-v3-*` bump above was
+  a workaround for a then-open hole in the cache-invalidation contract -- Rust-side
+  per-language extraction logic changes weren't folded into the cache key at all.
+  That hole is now closed generally (not just for this one instance) by
+  `lang_source_fingerprint`; see the "CA-cache key now folds in per-language
+  Rust-side extraction source" entry below. A future `build_signature`-class fix in
+  any language no longer needs a manual version bump.
 
 - ✅ **DONE (2026-08-14): `go_cfg`'s orphaned-`LoopExit` bug confirmed and fixed — same
   class as jinja2's.** `go.cfg.scm`'s `for_statement` pattern captured `@cfg.loop.body`
