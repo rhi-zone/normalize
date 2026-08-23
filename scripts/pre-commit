@@ -18,25 +18,33 @@
 # that breaks a downstream consumer). CI (.github/workflows/ci.yml) already
 # runs `cargo fmt --all --check`, `cargo clippy --workspace --all-features`,
 # and `cargo test --workspace` on every push/PR — that's the full-workspace
-# safety net. Cargo.toml/Cargo.lock/toolchain changes fall back to a
-# full-workspace check below since those affect every crate.
+# safety net. Cargo.toml/rust-toolchain.toml/.cargo/* changes widen clippy to
+# the full workspace below (a manifest/toolchain change can affect crates it
+# doesn't touch a single file in). Cargo.lock does NOT trigger this: a
+# lockfile bump can't change formatting, and pre-push/CI already re-checks
+# the full workspace against the new lockfile before anything leaves the
+# machine, so treating it like Cargo.toml only bought us false failures from
+# unrelated dirty files (see the commit that added this comment).
 #
-# fmt is checked against staged *blob content*, not the working tree: a
-# package-scoped `cargo fmt -p <pkg> --check` still walks every file in that
-# package's working tree, so an unrelated file mid-edit elsewhere in the
-# same package fails the check for everyone (this blocked real commits —
-# see the commit that added this comment). rustfmt is per-file and doesn't
-# need a compiling tree, so staged .rs files are materialized into a scratch
-# dir (same pattern as the .calls.scm validation below) and checked directly
-# with `rustfmt --check`, never touching the working tree.
+# fmt is checked against staged *blob content*, not the working tree, in
+# BOTH the scoped and the manifest/toolchain-triggered case: a package-scoped
+# (or workspace) `cargo fmt --check` still walks every file in the working
+# tree, so an unrelated file mid-edit elsewhere fails the check for everyone
+# (this blocked real commits — see the commit that added this comment).
+# rustfmt is per-file and doesn't need a compiling tree — it doesn't care
+# about Cargo.toml at all — so staged .rs files are always materialized into
+# a scratch dir (same pattern as the .calls.scm validation below) and
+# checked directly with `rustfmt --check`, never touching the working tree.
 #
 # clippy does NOT get the same treatment: it needs a coherent, compiling
 # tree to mean anything, and staged-only content may reference unstaged
-# symbols. It stays scoped to `-p <pkg>` against the working tree, which
-# means it inherits the same limitation cargo fmt used to have — an
-# unrelated in-progress edit elsewhere in a touched package can still fail
-# clippy for a commit that didn't touch it. No cheap fix for that without
-# materializing (and compiling) a full staged tree.
+# symbols. It stays scoped to `-p <pkg>` against the working tree (full
+# `--workspace` when Cargo.toml/toolchain is staged), which means it
+# inherits the same limitation cargo fmt used to have — an unrelated
+# in-progress edit elsewhere in a touched package (or, in the manifest case,
+# anywhere in the workspace) can still fail clippy for a commit that didn't
+# touch it. No cheap fix for that without materializing (and compiling) a
+# full staged tree; pre-push/CI is the backstop for the manifest case.
 
 set -euo pipefail
 
@@ -60,7 +68,7 @@ declare -A PKG_SET
 declare -A PKG_DIR
 for f in "${STAGED[@]}"; do
     case "$f" in
-        Cargo.toml|Cargo.lock|rust-toolchain.toml|.cargo/*)
+        Cargo.toml|rust-toolchain.toml|.cargo/*)
             workspace_wide=true
             ;;
         crates/*/*)
@@ -102,13 +110,7 @@ edition_for_dir() {
     sed -n 's/^edition *= *"\(.*\)"/\1/p' Cargo.toml | head -1
 }
 
-if [ "$workspace_wide" = true ]; then
-    echo "Workspace manifest/lockfile/toolchain staged — running full-workspace checks..."
-    echo "Running cargo fmt check..."
-    cargo fmt --check
-    echo "Running cargo clippy (workspace)..."
-    cargo clippy --all-targets --all-features -- -D warnings
-elif [ "${#PKGS[@]}" -gt 0 ]; then
+if [ "${#PKGS[@]}" -gt 0 ]; then
     PKG_ARGS=()
     for p in "${PKGS[@]}"; do
         PKG_ARGS+=(-p "$p")
@@ -204,6 +206,17 @@ elif [ "${#PKGS[@]}" -gt 0 ]; then
         fi
     fi
 
+fi
+
+# clippy needs a coherent, compiling tree, so (unlike fmt above) it can't be
+# scoped to staged blob content. Cargo.toml/toolchain changes can affect
+# crates they don't touch a single file in, so those widen clippy to the
+# full workspace; a plain package-level change stays scoped to the touched
+# package(s); Cargo.lock alone (see header comment) triggers neither.
+if [ "$workspace_wide" = true ]; then
+    echo "Workspace manifest/toolchain staged — running full-workspace clippy..."
+    cargo clippy --all-targets --all-features -- -D warnings
+elif [ "${#PKGS[@]}" -gt 0 ]; then
     echo "Running cargo clippy on: ${PKGS[*]}"
     cargo clippy "${PKG_ARGS[@]}" --all-targets --all-features -- -D warnings
 else

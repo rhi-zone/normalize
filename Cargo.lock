@@ -5718,6 +5718,7 @@ name = "normalize-languages"
 version = "0.3.2"
 dependencies = [
  "ast-grep-core",
+ "blake3",
  "dirs 5.0.1",
  "globset",
  "libloading",
