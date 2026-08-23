@@ -1041,14 +1041,23 @@ async fn load_all_callees(conn: &Connection) -> HashMap<(String, String), Vec<St
     map
 }
 
-/// Load all doc comments in one query from the symbol_attributes table.
+/// Load all doc comments in one query from the `symbols.docstring` column.
+///
+/// Previously this scanned `symbol_attributes` for a `doc:`-prefixed attribute
+/// (a piggyback hack on the generic attributes table). `symbols` now has a
+/// proper `docstring` column populated alongside it, so this reads that
+/// directly — no string-prefix parsing, no risk of colliding with a real
+/// attribute that happens to start with the literal text `doc:`. The
+/// `symbol_attributes` `doc:` rows are still written (other consumers, e.g.
+/// the rules engine's generic attribute scan, may depend on seeing docs
+/// there), just no longer read back through this path.
 /// Returns a map: (name, file) -> doc text.
 async fn load_all_doc_comments(conn: &Connection) -> HashMap<(String, String), String> {
     let mut map: HashMap<(String, String), String> = HashMap::new();
 
     let Ok(mut rows) = conn
         .query(
-            "SELECT name, file, attribute FROM symbol_attributes WHERE attribute LIKE 'doc:%' ORDER BY name, file",
+            "SELECT name, file, docstring FROM symbols WHERE docstring IS NOT NULL ORDER BY name, file",
             (),
         )
         .await
@@ -1063,16 +1072,14 @@ async fn load_all_doc_comments(conn: &Connection) -> HashMap<(String, String), S
         let Ok(file) = row.get::<String>(1) else {
             continue;
         };
-        let Ok(attr) = row.get::<String>(2) else {
+        let Ok(doc) = row.get::<String>(2) else {
             continue;
         };
-        if let Some(doc) = attr.strip_prefix("doc:") {
-            let entry = map.entry((name, file)).or_default();
-            if !entry.is_empty() {
-                entry.push('\n');
-            }
-            entry.push_str(doc);
+        let entry = map.entry((name, file)).or_default();
+        if !entry.is_empty() {
+            entry.push('\n');
         }
+        entry.push_str(&doc);
     }
 
     map

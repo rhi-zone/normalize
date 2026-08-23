@@ -119,7 +119,7 @@ struct CachedFileData {
 }
 
 // Not yet public - just delete .normalize/index.sqlite on schema changes
-const SCHEMA_VERSION: i64 = 17;
+const SCHEMA_VERSION: i64 = 18;
 
 /// Bump when Rust-side extraction/post-processing logic changes in a way that
 /// invalidates cached results but isn't specific to one grammar (struct shape,
@@ -365,7 +365,8 @@ impl FileIndex {
                 parent TEXT,
                 visibility TEXT NOT NULL DEFAULT 'public',
                 is_impl INTEGER NOT NULL DEFAULT 0,
-                complexity INTEGER
+                complexity INTEGER,
+                docstring TEXT
             )",
             (),
         )
@@ -560,6 +561,9 @@ impl FileIndex {
             conn.execute("DELETE FROM imports", ()).await?;
             // Add new columns that may not exist in older schema versions.
             // Use .ok() to tolerate "duplicate column" errors on already-migrated DBs.
+            conn.execute("ALTER TABLE symbols ADD COLUMN docstring TEXT", ())
+                .await
+                .ok(); // ignore "duplicate column" error on fresh DBs
             conn.execute("ALTER TABLE imports ADD COLUMN resolved_file TEXT", ())
                 .await
                 .ok(); // ignore "duplicate column" error on fresh DBs
@@ -1476,8 +1480,8 @@ impl FileIndex {
         // Insert symbols
         for sym in symbols {
             self.conn.execute(
-                "INSERT INTO symbols (file, name, kind, start_line, end_line, parent, visibility, is_impl, complexity) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-                params![path.to_string(), sym.name.clone(), sym.kind.as_str(), sym.start_line as i64, sym.end_line as i64, sym.parent.clone(), sym.visibility.as_str(), sym.is_interface_impl as i64, sym.complexity.map(|c| c as i64)],
+                "INSERT INTO symbols (file, name, kind, start_line, end_line, parent, visibility, is_impl, complexity, docstring) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                params![path.to_string(), sym.name.clone(), sym.kind.as_str(), sym.start_line as i64, sym.end_line as i64, sym.parent.clone(), sym.visibility.as_str(), sym.is_interface_impl as i64, sym.complexity.map(|c| c as i64), sym.docstring.clone()],
             ).await?;
             for attr in &sym.attributes {
                 self.conn
@@ -3173,8 +3177,8 @@ impl FileIndex {
         for data in &parsed_data {
             for sym in &data.symbols {
                 self.conn.execute(
-                    "INSERT INTO symbols (file, name, kind, start_line, end_line, parent, visibility, is_impl, complexity) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-                    params![data.file_path.clone(), sym.name.clone(), sym.kind.clone(), sym.start_line as i64, sym.end_line as i64, sym.parent.clone(), sym.visibility.clone(), sym.is_interface_impl as i64, sym.complexity.map(|c| c as i64)],
+                    "INSERT INTO symbols (file, name, kind, start_line, end_line, parent, visibility, is_impl, complexity, docstring) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                    params![data.file_path.clone(), sym.name.clone(), sym.kind.clone(), sym.start_line as i64, sym.end_line as i64, sym.parent.clone(), sym.visibility.clone(), sym.is_interface_impl as i64, sym.complexity.map(|c| c as i64), sym.docstring.clone()],
                 ).await?;
                 for attr in &sym.attributes {
                     self.conn.execute(
@@ -3556,8 +3560,8 @@ impl FileIndex {
             // Insert symbols
             for sym in &sym_data {
                 self.conn.execute(
-                    "INSERT INTO symbols (file, name, kind, start_line, end_line, parent, visibility, is_impl, complexity) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-                    params![file_path.clone(), sym.name.clone(), sym.kind.clone(), sym.start_line as i64, sym.end_line as i64, sym.parent.clone(), sym.visibility.clone(), sym.is_interface_impl as i64, sym.complexity.map(|c| c as i64)],
+                    "INSERT INTO symbols (file, name, kind, start_line, end_line, parent, visibility, is_impl, complexity, docstring) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                    params![file_path.clone(), sym.name.clone(), sym.kind.clone(), sym.start_line as i64, sym.end_line as i64, sym.parent.clone(), sym.visibility.clone(), sym.is_interface_impl as i64, sym.complexity.map(|c| c as i64), sym.docstring.clone()],
                 ).await?;
                 for attr in &sym.attributes {
                     self.conn.execute(
