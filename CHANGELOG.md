@@ -2316,6 +2316,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   respects. `LogFormat` now exposes a `projects_root()` method (defaulting to
   `None`); `ClaudeCodeFormat` overrides it to return `$CLAUDE_SESSIONS_DIR` when set.
 
+### Fixed
+
+- **Debug binary bloated by ~114MB of DWARF.** `.cargo/config.toml` declared
+  `[profile.dev] debug = 1` which silently overrode `Cargo.toml`'s `debug = 0`, injecting
+  ~120MB of debug info into the dev binary (259MB → 145MB). Consolidated all profile
+  settings into `Cargo.toml` as the single source of truth, removed the conflicting
+  profile blocks from `.cargo/config.toml`, and merged in the useful `[profile.dev.package."*"]
+  opt-level = 2` setting. Also removed a duplicate `[profile.release] strip` declaration
+  (equivalent values in both files).
+
 ## [0.3.2] - 2026-05-10
 
 ### Fixed
