@@ -2328,6 +2328,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   opt-level = 2` setting. Also removed a duplicate `[profile.release] strip` declaration
   (equivalent values in both files).
 
+### Changed
+
+- **Dev profile: dep optimization lowered from `opt-level = 2` to `opt-level = 1`.**
+  Measured: clean build drops from ~79s to ~61s (23% faster), binary shrinks from 145MB
+  to 141MB, runtime overhead is ~20ms on heavy workloads (imperceptible for CLI use).
+  `opt-level = 0` was also tested but 4x-ed runtime (1.2s vs 0.3s on `rank complexity .`),
+  unacceptable for a dogfooded tool.
+
 ## [0.3.2] - 2026-05-10
 
 ### Fixed
