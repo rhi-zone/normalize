@@ -100,6 +100,7 @@
               mold
               clang
               bun
+              cargo-bloat
               nodejsBinOnly
               treeShitterBinOnly
               muslDevBinOnly

@@ -83,6 +83,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Command alias validation against the real CLI tree.** At config load time, command-syntax
   aliases are validated against the full clap `Command` tree — unknown subcommands and
   invalid flags are caught early with warnings.
+- **`cargo-bloat` available in dev shell.** Added `cargo-bloat` to `flake.nix` dev shell
+  packages for per-crate binary size attribution (`cargo bloat --crates --bin normalize`).
 
 ### Fixed (internal)
 
