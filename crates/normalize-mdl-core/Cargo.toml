@@ -1,0 +1,18 @@
+[package]
+name = "normalize-mdl-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Generic MDL-style tree encoding core: corpus-derived probability model over (context, symbol) observations, used to score any tree's nodes by residual encoding cost"
+
+[features]
+default = []
+# Opt-in parallel model construction (rayon). Off by default so the core stays
+# a plain single-threaded dependency for consumers that don't need it.
+rayon = ["dep:rayon"]
+
+[dependencies]
+rayon = { workspace = true, optional = true }
+
+[dev-dependencies]

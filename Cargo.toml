@@ -56,6 +56,9 @@ members = [
     "crates/normalize-semantic-facts",
     "crates/normalize-module-resolve",
     "crates/normalize-cfg",
+    "crates/normalize-mdl-core",
+    "crates/normalize-mdl-ast",
+    "crates/normalize-mdl-fs",
     "xtask",
     "benches",
 ]

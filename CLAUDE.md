@@ -6,7 +6,7 @@ behavioral rules for me in this repo.
 
 ## publishing
 
-**it's published on [crates.io](https://crates.io/crates/normalize)** as 49 crates (+4 `publish = false` ones: `normalize-grammars`, `normalize-semantic-facts`, `xtask`, `benches`). all at v0.3.2 rn (early, still actively being built).
+**it's published on [crates.io](https://crates.io/crates/normalize)** as 48 crates (+4 `publish = false` ones: `normalize-grammars`, `normalize-semantic-facts`, `xtask`, `benches`). all at v0.3.2 rn (early, still actively being built).
 
 **installer URL:** `curl -fsSL https://rhi.zone/normalize/install.sh | sh` — the canonical copy lives at `https://github.com/rhi-zone/rhi.zone/blob/master/normalize/install.sh`; the in-repo `install.sh` is just a synced copy of it.
 

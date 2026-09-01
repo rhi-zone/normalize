@@ -19,8 +19,9 @@ every audit.
   engines / rule data), `infra` (facts/index/git/languages/grammars substrate), `wiring`
   (output/derive/rank plumbing, build tooling).
 
-**Workspace:** 49 members (47 crates in `crates/` + `xtask` + `benches`). Published:
-46 crates at v0.3.2. `publish = false`: `normalize-grammars`, `xtask`, `benches`.
+**Workspace:** 52 members (50 crates in `crates/` + `xtask` + `benches`). Published:
+48 crates at v0.3.2. `publish = false`: `normalize-grammars`, `normalize-semantic-facts`,
+`xtask`, `benches`.
 
 **Namespace legend:** *current* = mounted top-level verb today; *planned (inversion)* =
 target verb per the inversion plan, not yet mounted; `—` = compute-only, command surface
@@ -49,6 +50,9 @@ lives in main.
 | `normalize-graph` | Pure graph algorithms (SCC, bridges, diamonds, chains, transitive edges) + the `graph` verb | `graph` | **Owns `graph` verb (B2 done):** `graph` (module/symbol/type graph), `graph dependents`, `graph import-path` — carved out of `view graph`/`dependents`/`import-path`. CLI surface (`GraphService`, report structs, `OutputFormatter`) gated behind `cli` feature; library consumers of the pure algorithms build with `default-features = false`. Acquires the index via `normalize-index` (`require_import_graph`, config slices). Old `view` paths removed in B12 (no back-compat). |
 | `normalize-code-similarity` | Code similarity algorithms (MinHash LSH, normalized AST hashing, structural tokenization) + the `similarity` CLI verb behind `cli` | **owns `similarity`** (B4) | `similarity` (duplicates incl. `--mode clusters`), `similarity duplicate-types`, `similarity fragments`. Index-free (walks the filesystem). Pure algorithms build with `default-features = false`. `coupling-clusters` is git-temporal, NOT here (→ `history`, B9). |
 | `normalize-semantic` | Semantic retrieval layer: vector embeddings over structurally-derived chunks | standalone (no verb) | Published standalone, not mounted on the main crate. `dd249b48` dropped its main-crate consumers deliberately (tag-based search instead); a B7 re-mount as top-level `search` was reverted 2026-07-16 for the same reason, and `search`→`grep` restored as an alias. |
+| `normalize-mdl-core` | Generic MDL-style tree encoding core: corpus-derived probability model over `(context, symbol)` observations, scores any tree's nodes by residual encoding cost | standalone (no verb) | Doesn't know about ASTs or filesystems — pure `Model<C, S>` + `encode`/`score`. Two dependents: `normalize-mdl-ast`, `normalize-mdl-fs`. Optional `rayon` feature for parallel model construction. |
+| `normalize-mdl-ast` | Bottom-up (subtree-shape dedup) and top-down (positional/convention-violation) MDL encoders for ASTs, on `normalize-mdl-core` | standalone (no verb yet) | Built directly on `normalize-languages`/`tree-sitter`, same pattern as `normalize-code-similarity`. Filters to named nodes only, per-language model partition. No `#[cli]` wiring yet — library API + `examples/scan_ast.rs`; see TODO.md. |
+| `normalize-mdl-fs` | Filesystem-tree MDL encoder on `normalize-mdl-core`: flags directory/file layout inconsistent with the rest of the project | standalone (no verb yet) | Symbol = generalized directory child-layout signature; context = parent's own signature + depth bucket. No `#[cli]` wiring yet — library API + `examples/scan_fs.rs`; see TODO.md. |
 | `normalize-filter` | File filtering with glob patterns and alias resolution + the `filter` verb behind `cli` | `filter` | **Owns `filter` verb (B6 done):** `filter aliases` (list built-in/config `@aliases`), `filter matches` (check a path against `--exclude`/`--only`) — both load the `[aliases]` config slice and detect project languages via `normalize-languages` (cli-gated), no `NormalizeConfig` dep. Old top-level `aliases` removed in B12 (no back-compat). Library consumers (glob matching) build with `default-features = false`. |
 | `normalize-edit` | Structural code editing | — | Backs `edit`; service coupled to `crate::index`/shadow state (later migration). |
 | `normalize-refactor` | Composable refactoring engine | — | |

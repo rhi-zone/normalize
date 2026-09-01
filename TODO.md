@@ -28,6 +28,59 @@ identical-content commit (`7e37f0f3`, same message/timestamp/diff — byte-ident
 mtime+size heuristic was needed since there was nothing left to merge; branch/worktree
 deleted.
 
+## MDL-style compressibility encoders (2026-09-01)
+
+Landed the "consistency = compressibility" mechanism as three new crates, grounded in the
+empirical findings of `docs/design/ast-compressibility-study.md`:
+
+- `normalize-mdl-core`: generic tree-encoding core. Doesn't know about ASTs or filesystems —
+  given a corpus of `(context, symbol)` observations, builds a Laplace-smoothed
+  frequency model (`Model<C, S>`) and scores per-node bits (`Model::bits`) and residual bits
+  over the context's own expected cost (`Model::residual_bits` / `Cost::residual`). Two real
+  dependents (below), satisfies the crate-extraction bar. Optional `rayon` feature
+  (`build_model_parallel`) for parallel per-group model construction — off by default.
+- `normalize-mdl-ast`: bottom-up (`find_duplicate_shapes`) and top-down
+  (`find_positional_anomalies`) AST encoders on `normalize-mdl-core`, built directly on
+  `normalize-languages`/`tree-sitter` (same pattern as `normalize-code-similarity` — no
+  `normalize-facts` layer needed). Both filter to tree-sitter's *named* nodes only and
+  partition the model per language (grammar name), per study findings 3 and 5. Bottom-up
+  hashes subtree shape (kind-only, no leaf text) leaves-up; top-down uses parent-kind as
+  context (order-1, per finding 2: parent conditioning alone captures 57% of structural
+  entropy in the study corpus). Runnable via `cargo run -p normalize-mdl-ast --example
+  scan_ast -- <path> [top-n]`.
+- `normalize-mdl-fs`: filesystem-tree encoder on the same core. Symbol = a directory's
+  generalized child-layout signature (dir/file-extension multiset, not filenames); context =
+  parent directory's own signature + depth bucket. Runnable via `cargo run -p
+  normalize-mdl-fs --example scan_fs -- <path> [top-n]`.
+
+Verified against normalize's own workspace: bottom-up correctly surfaces real repeated
+`call_expression`/`trait_bounds` shapes with plausible bit costs; top-down flags genuinely
+unusual node-in-parent-position combos; fs encoder flags crates with outlier top-level
+layouts (e.g. `normalize-cli-parser`'s 3-subdir/no-`src` shape vs. the common
+`src/`+`Cargo.toml` shape).
+
+**Deliberately deferred, not half-implemented:**
+- **No `#[cli]` wiring yet.** All three crates are library API + `examples/scan*.rs` harnesses
+  only, per the task's explicit "doesn't need to be wired into a `#[cli]` command yet if
+  premature." Follow-up: mount as an `mdl` verb (or fold bottom-up findings into
+  `similarity`, top-down/fs findings into a new report) once the model/thresholds have been
+  validated against more real corpora.
+- **Identifier/literal content is not modeled.** The study (finding 3/5) found identifiers
+  carry only ~6% of surprise by volume but much higher per-node info density than structural
+  nodes, and suggested a *separate* encoding stream/model rather than folding identifier
+  text into the same context/symbol space as node kinds. Not attempted here — the two AST
+  encoders are structure-only (`node.kind()`, never leaf text). A third "naming convention"
+  encoder is a real follow-up, not a stub inside the current two.
+- **`Model::expected_bits` is an approximation** (documented in
+  `normalize-mdl-core/src/lib.rs`): it sums entropy only over symbols actually observed in a
+  context, so it doesn't account for the Laplace `+1` held-out probability mass. Fine for
+  ranking; not a rigorous entropy estimator. A future pass could tighten this if the residual
+  numbers need to be more than a ranking signal.
+- **No sanity-check against the study's 72x depth-4 shape-reuse baseline yet** (coordinator
+  flagged this as worth doing once the bottom-up encoder is running against a big enough
+  corpus — normalize's own workspace subset checked above is real but small; a full-corpus
+  run to compare match rates against the study's number is follow-up work, not done here).
+
 ## Active open threads (advisory)
 
 - ✅ **DONE (2026-08-17): CFG extraction-gap pass (7-item task) — landed 6, skipped 1,
