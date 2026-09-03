@@ -35,18 +35,39 @@ this design makes the codebook a concrete, queryable artifact with four kinds of
 
 | entry kind | what it is | what it explains |
 |---|---|---|
-| **pattern** | a canonical form under a named canonicalizer (see section 3), admitted because it compresses the corpus | "this shape, here, is normal" |
+| **pattern** | a verdict on a decision class: which canonical forms (under a named canonicalizer, section 3) are admitted at that class. every class has a verdict by construction, see 1.1 | "this shape, here, is normal" |
 | **word** | a vocabulary entry: lemma, part of speech, contract (checkable constraints on anything named with it), `distinct-from` list | "this name means this concept and nothing else" |
 | **operation** | a named, correct-by-construction edit, defined as a fixed composition of tree-edit primitives | "this is how code gets changed" |
 | **decision** | reference (a selector, possibly matching many sites) + reason + invalidation condition | "this site deviates on purpose, and here is the license" |
 
-a **hole** (a declared unimplemented step, an empty struct, an unfilled body) is a decision whose reason is "deferred" and whose invalidation condition is "when filled." it is not a separate entry kind. this matters: every in-progress state of a top-down design is fully accounted for under the same rule as a finished one.
+a **hole** (a declared unimplemented step, a deferred type, an unfilled body) is a decision whose reason is "deferred" and whose invalidation condition is "when filled," and which carries a **contract**: the commitment the level above verifies against and the eventual fill is verified against (3.4). it is not a separate entry kind. this matters: every in-progress state of a top-down design is fully accounted for under the same rule as a finished one.
 
 the invariant the whole design enforces, stated once:
 
 > **every site in the codebase is explained by exactly one of: a pattern it instantiates, a word contract it satisfies, an operation that produced it, or a decision that licenses it. nothing is anonymous.**
 
 "explained" is a membership test, not a score. this is the refinement of the source conversation's "no anonymous residual": residual was framed there as "costs anomalously many bits." here it is "matched by no codebook entry." the bit cost is used exactly once in the mechanism, at admission (section 3.2), never at the per-site gate.
+
+### 1.1 complete by construction, open by admission: which sets are which
+
+"the codebook grows by admission" and "the codebook is complete by construction" sound contradictory. they are about different sets, and the design has to say which is which or "open" quietly becomes "has gaps."
+
+complete by construction, meaning there is no state in which a thing is neither covered nor rejected:
+
+- **the decision-class space.** a decision class is a place the grammar offers more than one alternative (a parent kind with more than one admissible child kind, a construct with more than one form, a symbol kind that needs a name). that set is enumerable from the grammar and the naming grammar. it is finite and it is closed, in the source conversation's legitimate sense: it mirrors the grammar's own sum types. so the codebook holds a **verdict for every class**, never "no entry": *forced* (one admitted form), *multimodal* (m admitted forms, each an explicit entry), or *free* (no admitted form; every site in this class needs its own decision record). the default verdict for a class nobody has tightened is *free*, which is the strict one: it accepts nothing without a record. openness is only ever "which classes have been tightened from free to forced/multimodal," and tightening is what mdl admission (3.2) does. a class can never be in an "unvisited" state that silently accepts.
+- **the accepted corpus.** the gate rejects any site with no explanation. so at every commit, every site in the codebase is explained. a gap in the pattern, word, or operation sets does not produce an unexplained site; it produces a rejection or a decision record. the codebook is complete over the codebase by construction, independent of how mature its entries are.
+- **edits.** tree-edit primitives are provably complete for tree transformations; every edit is an operation or a counted raw write. no edit is unreachable and no edit is unaccounted.
+
+open by admission, meaning the set grows and growth is an explicit reviewable event:
+
+- which classes have been tightened (verdicts move free → multimodal → forced, never silently).
+- which words exist (a name whose tokens do not all resolve is rejected, so the vocabulary is complete over accepted names).
+- which named operations exist.
+- which canonicalizers exist.
+
+one rule ties them: **admitting anything is a whole-corpus transaction.** a new verdict, word, operation, or canonicalizer is re-run against the whole codebase before it lands, and every site it newly rejects or newly explains is resolved in the same commit. the invariant holds at every commit, not eventually.
+
+the bootstrap cost this implies is real and is the meter, not a gap: on day one against a legacy corpus, every class is *free* and the decision-record burden is the entire codebase, which is `KL(taste ‖ empty codebook)` from the decision-stream essay, said in the design's own units. the discovery lane (mdl rankings, or anything else, section 0) exists to propose tightenings for the high-frequency classes first. a pragmatic variant that some deployments will want: a fourth verdict, *unreviewed*, that accepts sites provisionally and counts them, with the count held by `normalize-ratchet` so it can only go down. that is still complete by construction (the state is explicit and counted, nothing is anonymous); it is a strictness dial, and whether a project turns it on is the project's call, not this design's.
 
 ---
 
@@ -125,7 +146,7 @@ note on the landed core: `Model::expected_bits` is documented as an approximatio
 
 settled in the source conversation, restated here because it is the reason "reject almost everything" and "no friction" are compatible:
 
-a top-down design at level k is a set of commitments plus holes. `explain` at level k checks only the commitments. holes are decisions (section 1) and are explained by construction. so validation at every level is total, never "wait until the whole thing is done." the friction people associate with strict systems comes from validating a whole freely-generated artifact at the end; here nothing is ever whole-and-unvalidated.
+a top-down design at level k is a set of commitments plus holes. `explain` at level k checks only the commitments. holes are decisions (section 1) and are explained by construction. so validation at every level is total, never "wait until the whole thing is done." the friction people associate with strict systems comes from validating a whole freely-generated artifact at the end; here nothing is ever whole-and-unvalidated. what a level is allowed to commit to is not the writer's call; it is the forcedness check in 3.4.
 
 the "empty struct" move is the data-shape instance. the control-flow instance is the same: a function whose body is a sequence of named, unimplemented calls in a committed order is fully validated at that level (the names resolve or are reserved in the concept trie, the order is a commitment, the bodies are holes).
 
@@ -135,13 +156,46 @@ the stronger claim, checked step by step against the pieces above rather than as
 
 walking it: declare `main` with a hole (`provide` reserves the name, nothing exists yet). fill the hole with a committed sequence of named calls, each declared-with-hole through `provide`; their argument and return types are declared as deferred types (empty struct, the user's move). fill any of those bodies; when a body needs a field on a deferred type, that is a move on an existing hole, not a new bottom-up fact. when a body needs a callee that does not exist, `declare-with-hole` creates it. when a body needs a capability that has to be threaded from `main` (a database handle, an allocator, an async runtime), that is `add_parameter` applied up the chain as a move, or, done properly, a deferred `Ctx` type threaded from the top at level 0 that the leaf adds a field to. no step in that walk needs a child to exist before its parent commits, because every place a parent would need information from below is a hole with a license.
 
-so the construction order holds. the checks that are not "construction order" and that this design does not and cannot make top-down:
+so the construction order holds. three things had to be pinned down for that to be more than an assertion.
 
-- **the decidability judgement is the writer's, and over-commitment is only caught late.** "commit only what is decidable at this level" requires knowing what is decidable, which is not mechanizable. the classes that are almost never decidable early are known (error types, capability/context shape, field sets, owned-vs-borrowed return), and the codebook can admit patterns that force deferral by default for those (new declarations take a deferred error type, thread a deferred `Ctx`, etc.). that turns the common over-commitments into holes automatically. it does not catch every one. an over-commitment that slips through surfaces as an upward revision from below, which is still a move (a delta, never regeneration) and every intermediate state stays validated, so it is a cost, not a break in the order.
-- **some languages cannot render a type hole without a placeholder commitment.** rust has no `_` in signatures; an empty `enum Error {}` means "cannot fail," the opposite of "undecided." the hole therefore lives in the codebook (decision record, reason "deferred") and the rendered artifact carries a placeholder the codebook knows is provisional. validation reads the codebook, not the placeholder. this is a real reason the hole cannot be "just the language's empty construct."
-- **behavioural certainty accrues leaf-first, necessarily.** the codebook validates a hole-containing level *conditionally on its holes*. a test for `main` cannot pass while any transitive hole renders as `todo!()`. so construction is top-down and behavioural verification completes bottom-up, and that is not a flaw in the mechanism, it is what a hole means. structural strictness at every level is what makes this cheap: by the time the leaves are filled, nothing above them has a structural rejection left to deliver.
+**what a level may commit to: only what is forced, and forcedness is checked, not judged.**
 
-net: the whole-program top-down claim holds for construction, conditional on deferral discipline the codebook can default but not guarantee, with the language-rendering and verification-order caveats above stated so nobody reads "top-down" as "the tests pass at every level."
+an earlier draft of this section said "commit only what is decidable at this level" and called that the writer's judgement. that bar is wrong: "decidable" still lets a writer pick one of several admissible options and call it a commitment, and a pick can be wrong in a way that is only discovered from below. the bar is **forced**: given the codebook and everything already committed above, the admissible set at this site has exactly one element. that is a check, and it is the same check at every kind of site:
+
+| site kind | admissible set is computed by | forced iff |
+|---|---|---|
+| structural form | the class verdict (1.1), including context-conditional verdicts | verdict is *forced* here |
+| type / contract | unification against the committed use sites above (the parent already calls `parse(config_path)` and uses the result as `Config`) | the type variable has exactly one solution |
+| name | word-contract matching against the declared contract (4.2) | exactly one word's contract matches, so the concept path has one rendering |
+| step order | dataflow between committed steps | the partial order is total for these steps |
+| representation, algorithm, api shape | the class verdict plus unification, same as the first two rows | same as the first two rows |
+
+size one → commit, no record. size greater than one → not forced: the writer either defers (a hole), or commits *with a decision record* naming the pick, or tightens the codebook (a verdict admission, a whole-corpus transaction per 1.1). size zero → contradiction with something above, rejected. a non-forced commit without a record is rejected, so there is no such thing as an over-commitment that slips: the failure mode the earlier draft was apologising for cannot occur, because the writer's judgement is not on the gate. "reasonable" (the human word for the same thing) is absorbed into the codebook: if the admissible set is larger than what a person would call reasonable, that is a class needing a verdict, recorded once and reviewable, never a per-site taste call.
+
+the classes that are almost never forced early (error types, capability/context shape, field sets, owned-vs-borrowed return) are then simply the classes where the check says "not forced" at level 0, and the writer defers. the codebook can carry that as a default verdict for new declarations (deferred error type, deferred `Ctx` threaded from the top) so the writer does not even have to be told.
+
+where forcedness still bottoms out, said exactly:
+
+- **the content of a decision record and the admission of a verdict are human.** the check tells the writer the set has three elements; it does not pick. that is the "user decides" floor from section 8, and it is recorded, never slipped.
+- **"forced" is relative to the fact base.** a name that is forced under a fact base that sees signatures may be one-of-two under a fact base that sees effects, because a new checkable property can only split the admissible set, never merge it. so the direction of error as the fact base deepens is *toward more records, never toward silent commits*, which is the safe direction. the residual (section 8) is unchanged: a leaf's choice of representation or algorithm is usually not forced by anything above it and gets a record; that is the essential-decision tail, and the records at the leaves are what it looks like.
+- **this closes the completeness question from 1.1 from the other side.** completeness of the codebook over the corpus no longer depends on the writer deferring correctly; it depends on whether "is this forced" is checkable, and per the table it is, uniformly, to the depth of the fact base.
+
+**deferred types, plainly, instead of "type hole".**
+
+an earlier draft used "type hole" for two different things and then apologised that rust cannot render one. dropping the term. what is meant is the user's own move, named plainly: a **deferred type** is a nominal type whose name is committed and whose structure is not, i.e. an empty struct. that is an ordinary language construct, it is inhabited, it unifies as a nominal placeholder in every signature that mentions it, and adding a field to it later is a move on a hole, not a revision of anything committed. "the error type is not forced yet" renders as `struct ParseError;` (not `enum ParseError {}`, which is uninhabited and therefore commits to "cannot fail"; the deferral pattern checks the placeholder is inhabited, which is deterministic). "owned vs borrowed return is not forced yet" renders as a deferred newtype whose inner representation is decided later. so the earlier "some languages cannot render it" caveat mostly dissolves: everything that is a *type* can be deferred with a nominal placeholder in any language with nominal types. what remains, and is real: **non-type signature properties** (lifetime relationships, `async`, `unsafe`, `const`) cannot be deferred with a placeholder, because they are calling-convention facts, not types. the forcedness check still applies to them (the admissible set is computed, a non-forced pick needs a record) but a deferral is not available, so the pick is a recorded decision from the start rather than a hole.
+
+**verification is top-down too; leaf-first is one option, not the order.**
+
+an earlier draft said behavioural certainty "accrues leaf-first, necessarily." that is false as a necessity; it is only true if the sole oracle is a test of the finished whole. a hole carries a contract (section 1). the level above is verified against its children's contracts, before the children exist: the parent's own contract must follow from the committed sequencing plus the contracts of the steps it calls. that is stepwise refinement (wirth, dijkstra; the refinement calculus; event-b's refinement proof obligations), and it is deterministic. when a leaf is filled, it is verified against *its own* contract, locally. nothing above it is re-verified, because its correctness was established relative to that contract already. so there is no bottom-up phase at all in the strong form: every level is verified when it is written, against the level above, and leaves are verified when they are written, against their own contract.
+
+two executable forms exist today, without a spec language:
+
+- at the type level, the contract is the signature, and unification against committed use sites (the forcedness table) is already the parent-verifies-child check. thin, but real, and made much less thin by deferred newtypes, which turn the parent's dataflow into something the typechecker can see.
+- with executable pre/post conditions (assertions, property predicates), a hole's **stand-in** is generated from its contract: check the precondition, return a value satisfying the postcondition (for a deferred type, its canonical inhabitant). the parent's tests then run top-down with every hole stood in by its contract, and pass or fail on the parent's own logic. deterministic, generated from the contract, no mocking-by-hand.
+
+the limit, stated: verification is relative to contract strength. a contract that says only "returns a `Config`" proves nothing about the parent beyond types; a contract that says "returns the config at `path`, or `NotFound`" proves the parent's error handling. how strong a contract is, is the writer's, and writing a weak contract is a recorded decision like any other non-forced commit. full proof needs a spec language and a checker beyond the current fact base; the type-level and stand-in forms are available now. leaf-first testing of the whole remains available as *an additional* oracle, and the decision-stream essay's reason for preferring the dense one applies: a rejection at the level where the mistake was made is worth more than a rejection of the finished artifact.
+
+net: the whole-program top-down claim holds for construction and for verification. what a level commits to is what the forcedness check says is forced; what it defers is a hole with a contract; what it decides is recorded. the residual judgement is the content of records and verdicts, and the strength of contracts, all of them recorded, none of them on the gate.
 
 ---
 
