@@ -129,6 +129,20 @@ a top-down design at level k is a set of commitments plus holes. `explain` at le
 
 the "empty struct" move is the data-shape instance. the control-flow instance is the same: a function whose body is a sequence of named, unimplemented calls in a committed order is fully validated at that level (the names resolve or are reserved in the concept trie, the order is a commitment, the bodies are holes).
 
+### 3.4 does it go all the way down? (whole program, strictly top-down)
+
+the stronger claim, checked step by step against the pieces above rather than assumed: can an entire program be constructed top-down, from an empty top-level contract to a complete implementation, with no step that has to happen bottom-up?
+
+walking it: declare `main` with a hole (`provide` reserves the name, nothing exists yet). fill the hole with a committed sequence of named calls, each declared-with-hole through `provide`; their argument and return types are declared as deferred types (empty struct, the user's move). fill any of those bodies; when a body needs a field on a deferred type, that is a move on an existing hole, not a new bottom-up fact. when a body needs a callee that does not exist, `declare-with-hole` creates it. when a body needs a capability that has to be threaded from `main` (a database handle, an allocator, an async runtime), that is `add_parameter` applied up the chain as a move, or, done properly, a deferred `Ctx` type threaded from the top at level 0 that the leaf adds a field to. no step in that walk needs a child to exist before its parent commits, because every place a parent would need information from below is a hole with a license.
+
+so the construction order holds. the checks that are not "construction order" and that this design does not and cannot make top-down:
+
+- **the decidability judgement is the writer's, and over-commitment is only caught late.** "commit only what is decidable at this level" requires knowing what is decidable, which is not mechanizable. the classes that are almost never decidable early are known (error types, capability/context shape, field sets, owned-vs-borrowed return), and the codebook can admit patterns that force deferral by default for those (new declarations take a deferred error type, thread a deferred `Ctx`, etc.). that turns the common over-commitments into holes automatically. it does not catch every one. an over-commitment that slips through surfaces as an upward revision from below, which is still a move (a delta, never regeneration) and every intermediate state stays validated, so it is a cost, not a break in the order.
+- **some languages cannot render a type hole without a placeholder commitment.** rust has no `_` in signatures; an empty `enum Error {}` means "cannot fail," the opposite of "undecided." the hole therefore lives in the codebook (decision record, reason "deferred") and the rendered artifact carries a placeholder the codebook knows is provisional. validation reads the codebook, not the placeholder. this is a real reason the hole cannot be "just the language's empty construct."
+- **behavioural certainty accrues leaf-first, necessarily.** the codebook validates a hole-containing level *conditionally on its holes*. a test for `main` cannot pass while any transitive hole renders as `todo!()`. so construction is top-down and behavioural verification completes bottom-up, and that is not a flaw in the mechanism, it is what a hole means. structural strictness at every level is what makes this cheap: by the time the leaves are filled, nothing above them has a structural rejection left to deliver.
+
+net: the whole-program top-down claim holds for construction, conditional on deferral discipline the codebook can default but not guarantee, with the language-rendering and verification-order caveats above stated so nobody reads "top-down" as "the tests pass at every level."
+
 ---
 
 ## 4. the naming layer: grammar, vocabulary with contracts, concept trie
