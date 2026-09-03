@@ -69,6 +69,24 @@ one rule ties them: **admitting anything is a whole-corpus transaction.** a new 
 
 the bootstrap cost this implies is real and is the meter, not a gap: on day one against a legacy corpus, every class is *free* and the decision-record burden is the entire codebase, which is `KL(taste ‖ empty codebook)` from the decision-stream essay, said in the design's own units. the discovery lane (mdl rankings, or anything else, section 0) exists to propose tightenings for the high-frequency classes first. a pragmatic variant that some deployments will want: a fourth verdict, *unreviewed*, that accepts sites provisionally and counts them, with the count held by `normalize-ratchet` so it can only go down. that is still complete by construction (the state is explicit and counted, nothing is anonymous); it is a strictness dial, and whether a project turns it on is the project's call, not this design's.
 
+### 1.2 what a contract is, concretely
+
+"contract" is used for holes (section 1), words (4.2), and top-down verification (3.4). one definition:
+
+> a contract is the set of propositions a declaration commits to, that anything above it may rely on and anything filling it must satisfy.
+
+it has layers, and the layer boundary is exactly "what the current checker's language can carry":
+
+| layer | example proposition | who discharges it |
+|---|---|---|
+| **type** | `fn load(path: &Path) -> Result<Config, LoadError>` | unification. the parent already wrote `let cfg: Config = load(p)?;`, so the callee's return type is forced to `Result<Config, _>` and a body returning `Config` is rejected |
+| **effect** | `load` performs io; `parse` performs none | an effect system, where the language has one. in rust this layer is not in the type language, so it is value-level for rust today |
+| **value** | precondition `!src.is_empty()`; postcondition `Ok(c) ⇒ 1 ≤ c.port ≤ 65535`; invariant on the deferred type `Config`: "whenever a `path` field is added, it is absolute" | entailment in a decidable fragment (refinement types over a decidable theory, smt-backed obligations, bounded checks with the bound in the certificate). none in the fact base today |
+
+the type/value line moves as the type language grows: `port: u16` is type-level and `1 ≤ port ≤ 65535` is value-level in rust, and the same proposition is type-level in a refinement-typed language (`port: {n: u16 | 1 ≤ n ≤ 65535}`). so "no checker for contracts beyond types" means, concretely: propositions about *which* values (not which *kinds* of values) have no discharger until the fact base carries a decidable value theory. an example of a top-down obligation that lives there: `main` commits "if `load` returns `Ok` then `run` receives a config whose `path` is absolute"; it follows from `load`'s postcondition and `run`'s precondition, and only a value-level checker can say so.
+
+section 8 refers to the fragment the checker can discharge as `L`. everything below is relative to that `L`, and `L` is a thing the design chooses and grows, not a fixed fact about the world.
+
 ---
 
 ## 2. resolution: validation and surfacing are one property at two times
@@ -176,8 +194,8 @@ the classes that are almost never forced early (error types, capability/context 
 
 where forcedness still bottoms out, said exactly:
 
-- **the content of a decision record and the admission of a verdict are human.** the check tells the writer the set has three elements; it does not pick. that is the "user decides" floor from section 8, and it is recorded, never slipped.
-- **"forced" is relative to the fact base.** a name that is forced under a fact base that sees signatures may be one-of-two under a fact base that sees effects, because a new checkable property can only split the admissible set, never merge it. so the direction of error as the fact base deepens is *toward more records, never toward silent commits*, which is the safe direction. the residual (section 8) is unchanged: a leaf's choice of representation or algorithm is usually not forced by anything above it and gets a record; that is the essential-decision tail, and the records at the leaves are what it looks like.
+- **the content of a decision record and the admission of a verdict are human.** the check tells the writer the set has three elements; it does not pick. for style classes even this goes away (section 8: the mdl inequality picks the mode, deterministically). for semantic classes the pick is where the want enters, which is the spec-versus-want line in section 8, and it is recorded, never slipped.
+- **"forced" is relative to the fact base.** a name that is forced under a fact base that sees signatures may be one-of-two under a fact base that sees effects, because a new checkable property can only split the admissible set, never merge it. so the direction of error as the fact base deepens is *toward more records, never toward silent commits*, which is the safe direction. a leaf's choice of representation or algorithm is usually not forced by anything above it; section 8 splits that into the part that is style (closeable, mdl picks) and the part that is spec (closeable by putting the property in `L`, e.g. a resource bound) and the part that is want (the spec-versus-want line).
 - **this closes the completeness question from 1.1 from the other side.** completeness of the codebook over the corpus no longer depends on the writer deferring correctly; it depends on whether "is this forced" is checkable, and per the table it is, uniformly, to the depth of the fact base.
 
 **deferred types, plainly, instead of "type hole".**
@@ -267,7 +285,7 @@ the tool never says "parse and decode look similar." it says one of two exact th
 - **distinguishable**: the contracts differ (different signature constraints, different `distinct-from` declarations, different derivation sets). the tool can tell them apart and says how.
 - **indistinguishable**: the contracts are identical under the fact base. the tool says: "under the declared model, `parse` and `decode` cannot be told apart. either admit a distinguishing constraint, or merge."
 
-that is an exact statement about the model, not a guess about the words. the human's decision is then one of two moves, both of which improve the codebook: add the constraint that separates them (the model got sharper) or merge (the vocabulary got smaller). this is the decision-tree "residual leaf impurity → surface" logic from `inferred-opinionation.md`, applied to words instead of syntax. and it is the only place in this design where a human is *required* in the loop, which matches the source conversation's "the user decides, scoped to 'is this new'."
+that is an exact statement about the model, not a guess about the words. within `L` (1.2) no human is needed at all: two contracts that are `L`-equivalent are one concept and the second declaration is refused; two that are `L`-inequivalent are two concepts and both are admitted, the distinguishing constraint being the difference itself. the human enters only when the writer claims two words are distinct by a property `L` cannot express; then the choice is a recorded distinction ("distinct by X, X not checkable") or a merge, and both improve the codebook. this is the decision-tree "residual leaf impurity → surface" logic from `inferred-opinionation.md`, applied to words instead of syntax. that human step is not a limit of this mechanism; it is the `L` boundary from section 8, showing up at the vocabulary.
 
 query-by-contract (section 2.1, key 2) is the same machinery from the other side: it finds existing symbols whose contract unifies with what the writer is about to declare, regardless of what they were named.
 
@@ -289,7 +307,7 @@ settled in the source conversation and restated with the repo mapping:
 
 - **primitive layer, closed.** insert / delete / relabel on tree nodes. closed because provably complete for tree transformations (tree edit distance's basis), which is the only legitimate reason for a closed set. carries no correctness guarantee beyond well-formedness of the tree.
 - **operation layer, open.** named operations (rename, extract-function, add-parameter, add-import, declare-with-hole, fill-hole, ...), each a fixed composition of primitives that guarantees a well-formed *semantic* result (extract-function handles free-variable capture by construction). open by admission: a new operation is admitted with its composition and the property it guarantees. `normalize-refactor` already has exactly this layering (actions → recipes → executor, with rename, extract_function, inline_*, introduce_variable, move_item, add_parameter as recipes) and `.refactor.scm` per-language captures underneath. that crate is the operation layer's home; it is not a separate concept.
-- **raw text writes are accounted deviations.** a write that goes through neither layer (an agent's `Edit` tool, a human in vim) is an edit the codebook cannot explain by an operation. it is not forbidden (the primitives are complete, nothing is unreachable) but it is a decision record with reason "no operation expresses this" and it is counted. the count is the meter for where the operation vocabulary is incomplete, the same way note-burden is the meter for where the pattern codebook is incomplete.
+- **raw text writes are accounted deviations, and the door can be closed.** a write that goes through neither layer (an agent's `Edit` tool, a human in vim) is an edit the codebook cannot explain by an operation. while it is allowed it is a decision record with reason "no operation expresses this" and it is counted, and the count is the meter for where the operation vocabulary is incomplete. but nothing requires allowing it: the primitive layer is complete, so every edit is reachable without raw text, and a deployment can refuse raw writes outright. the escape hatch exists because today's writers (llms, editors) emit text, which is a tooling-maturity fact, not a designed residual. its target count is zero.
 
 why this is the frictionless form of strictness: an operation is checked at application with full context and rejects with a local reason ("this name does not parse", "this hole's contract is `Result<_>`, you gave `_`"). rejections are small, early, and about one thing. that is the "dense oracle" the decision-stream essay argues for, and hazel / snap! are the existence proof that full expressiveness is reachable this way without dropping to raw text (the source conversation settled that as "obviously everything").
 
@@ -306,7 +324,7 @@ the agent is not in the mechanism. it is a proposer of moves. it calls `provide`
 the user's minimal schema stands: **reference + reason + invalidation condition.** two constraints on the form of two of the fields, both needed for the zero-heuristic property to hold across time:
 
 - **reference is a selector, not a location.** the unanswered question from the source conversation (does one decision license a class of sites or one site?) is answered: a reference is a query over the codebook / index (a concept path, a canonical form under some E, a tree-sitter query, a symbol path), and a single site is the degenerate case. this is what lets n sites share one decision and compress (3.2), and it is what makes references survive line shifts (the allow-file design in `duplicate-detection.md` already learned this the hard way: `file:symbol:range`, never bare line numbers).
-- **invalidation must be executable, or declared manual.** a prose invalidation condition rots into a lying comment; the decision-stream essay's "conventions must self-check" applies to their exceptions too. so the condition is a query the tool re-runs (`until symbol X is removed`, `while dependency Y < 2.0`, `until vocabulary has a verb for Z`, `when this hole is filled`), or it is explicitly `manual`, in which case the decision is listed in every report as unverifiable and the count of manual decisions is itself a meter.
+- **invalidation must be executable, or declared manual.** a prose invalidation condition rots into a lying comment; the decision-stream essay's "conventions must self-check" applies to their exceptions too. so the condition is a query the tool re-runs (`until symbol X is removed`, `while dependency Y < 2.0`, `until vocabulary has a verb for Z`, `when this hole is filled`), or it is explicitly `manual`, in which case the decision is listed in every report as unverifiable and the count of manual decisions is itself a meter. `manual` is not a loophole for laziness: the only conditions that cannot be written as a query are the ones that depend on the want ("until the requirement changes"), so `manual` is precisely the tag for decisions that sit on the spec-versus-want line in section 8, and nothing else should carry it.
 
 reason stays prose. it is for the human reading the record, not for the tool.
 
@@ -327,13 +345,64 @@ stated plainly, since the ask was the best answer and not validation.
 
 ---
 
-## 8. honest limits: where determinism does not beat heuristics
+## 8. what is impossible by construction, what is merely unbuilt, and what cannot be closed
 
-- **semantic equivalence is undecidable, so the rewrite canonicalizer is always incomplete.** two functions that mean the same thing, name different concept paths, and fall outside the admitted rewrite rules are *silently* two functions. not in the residual, not flagged. the bound on this leak: it requires two distinct admitted words or compositions for one concept, which means an admission event happened where indistinguishability did not fire (the contracts differed in some way the fact base could see). so the leak is exactly "contracts that differ but concepts that don't," shrinkable by deepening the fact base (types → effects → purity), never zero. same residual shape as `docs-coherence-concept-registry.md`'s "paraphrase that avoids the term lexically."
-- **cold start on a legacy corpus is where an llm is faster and this design is only correct.** the tool can report the identifier token distribution (verbs seen: `parse` 41, `load` 30, `read` 12, ...) and which of those have indistinguishable contracts. it cannot pick the canonical one. a human does, one word at a time. an llm in the discovery lane could propose a whole vocabulary in one shot for the human to ratify; the mechanism does not need it and is slower without it. that is a cost, stated as one.
-- **the fact base is the ceiling on contracts.** a word contract can only constrain what `normalize-facts` can see. today that is signatures, visibility, nesting, type refs (extracted, not yet wired to rules), a shallow cfg. "must be pure" or "must not do io" is not checkable today, so `load` vs `parse` can only be distinguished by argument type, not by effect. `inferred-opinionation.md` already lists this ladder; it applies here unchanged.
-- **recall vs precision, stated once.** heuristic approaches catch more with an unknown false-positive rate and no certificate. this design has zero false positives (every rejection cites the entry or the absence of one), and its misses are of two kinds: outside the admitted model (visible as note-burden and admission events, which is the meter) and the semantic leak above (silent, bounded). "outperform" here means: every rejection is trustable, every admission permanently closes a class instead of re-guessing it next run, the codebook is a reviewable spec instead of a model's weights, and query cost is index lookups. it does not mean higher recall on day one against a messy corpus.
-- **intent mismatch is permanent.** a spec is a lossy projection of the want; "the user decides" is the non-circular floor. surfacing shrinks the *avoidable* mismatch (the writer did not know X existed) and does not touch the unavoidable one (the writer knew everything and still wanted the wrong thing). nothing here claims otherwise.
+the stated goal is to eliminate all inconsistency and all incorrectness, preferably by making them unconstructible. an earlier version of this section listed "limits" without sorting them, which let unbuilt things read as impossible and let one silent leak stand that is not silent. this version goes through every residual the doc has and puts each in exactly one of three bins:
+
+- **closeable**: impossible by construction in principle; only unbuilt.
+- **cost**: not a correctness gap at all; something is slower or heavier, nothing is wrong.
+- **fundamental**: cannot be closed by any mechanism of this kind, with the reason.
+
+### 8.1 the split that organizes everything
+
+*inconsistency* is a relation between the artifact and the codebook. both are artifacts. *incorrectness* is a relation between the artifact and a specification, and a specification is a stand-in for a want that is not an artifact. so:
+
+- **inconsistency is fully eliminable by construction.** every class has a verdict (1.1); every verdict can be *forced*; forced verdicts are enforced by the operation layer so a non-conforming form cannot be constructed (section 5, with raw writes refused). for style classes the pick needs no human: the mdl inequality (3.2) selects the mode deterministically, and there is no "wrong" style, only a chosen one. names are forced renderings of concept paths (4.3). layout is a canonicalizer like any other. there is no fundamental limit anywhere in this column.
+- **incorrectness relative to a stated spec in `L` (1.2) is fully eliminable by construction.** that is soundness: every declaration carries an `L`-contract, every fill is checked against it, every parent is verified against its children's contracts (3.4), duplication is refused at declaration by `L`-entailment (8.2). the price is completeness, and the price is not optional: see 8.3.
+- **incorrectness relative to the want is not eliminable by any mechanism on artifacts.** see 8.4.
+
+### 8.2 each residual, binned
+
+| residual as previously stated | bin | why |
+|---|---|---|
+| semantic paraphrase leak: two functions for one concept, different names, outside the rewrite rules, *silent* | **closeable** (was miscounted as fundamental) | duplication is refused at *declaration*, before a body exists: `provide` by contract (2.1) returns every existing declaration whose `L`-contract is equivalent to or entails the new one, and the verdict "reuse when entailed" is forced. names never enter into it. the only pair this cannot see is two contracts that are `L`-inequivalent yet semantically equal, and from inside the codebook those are two concepts by definition. whether they are "really" one is a question about a semantics richer than `L`, which is 8.3, and it is not silent: the writer had to declare two different contracts |
+| value-level contracts have no checker | **closeable**, unbuilt | decidable value theories with exact checkers exist (refinement types over linear arithmetic, smt-backed obligations, bounded model checking with the bound in the certificate). building one into the fact base is work, not a theorem |
+| effects, purity, io not checkable | **closeable**, unbuilt | type-and-effect systems are decidable. in rust the effect layer is not in the type language, so for rust it is value-level (1.2); in a language with an effect system it is type-level. language-dependent, not fundamental |
+| non-type signature properties (lifetimes, `async`, `unsafe`, `const`) cannot be deferred | **closeable**, language-dependent | in a language with effect and lifetime polymorphism or declaration-level inference, a declaration is effect-polymorphic until forced and the deferral exists. rust lacks `async` polymorphism, so for rust the pick is a record from the start. the forcedness check still applies, so never silent |
+| "forced" is relative to the fact base | **cost** | deepening the fact base can only split admissible sets, never merge them, so a shallower fact base produces *more records*, never a silent commit. the error direction is safe; the cost is record burden |
+| leaf representation and algorithm choices are not forced | splits three ways | if both candidates satisfy the `L`-contract, the difference is style: **closeable**, mdl picks. if the difference is a property the want cares about that `L` does not express (a time bound, a memory bound), it is **closeable** by putting that property in `L` (resource-aware type systems exist; unbuilt). what remains after both is the want itself: **fundamental**, 8.4 |
+| contract strength is the writer's | **closeable** | compute the strongest postcondition of a body in `L` (a verification-condition generator does this; for bodies built from `L`-contracted operations and structural iteration it is computable) and require the declared contract to be entailed by it. the gap between them is behaviour the body has and the contract does not promise, i.e. free decisions at the leaf, each forced or recorded like any other. a weak contract then cannot be written silently. loops with no derivable invariant fall under 8.3 (restrict to structural iteration, pay expressiveness) |
+| content of a decision record, admission of a verdict, is human | splits | style classes: **closeable**, mdl picks the mode. semantic classes: the pick is where the want enters: **fundamental**, 8.4 |
+| `manual` invalidation conditions | **not a residual** | `manual` is the tag for conditions that depend on the want (section 6). it is 8.4 wearing a label, and nothing else may carry it |
+| raw text writes | **closeable** | the primitive layer is complete; refuse raw writes and the count is zero. kept open only for tooling maturity (section 5) |
+| human decides new-vs-synonym at the vocabulary | **closeable** within `L` | `L`-equivalent contracts are one word, refused; `L`-inequivalent are two, admitted. the human enters only for a distinction outside `L`, which is 8.3 |
+| cold start on a legacy corpus | **cost** | the mechanism is correct on day one and every class is *free*, so the record burden is the whole corpus. the discovery lane proposes tightenings; an llm there is faster than a human, and the mechanism accepts nothing on its say-so. nothing is wrong, something is slow |
+| "recall vs precision" | **not a residual** | it was a restatement of 8.3: zero false positives, and misses are either visible (records) or outside `L` |
+
+### 8.3 fundamental: soundness costs completeness, and the cost is never zero
+
+for any decidable contract language `L` there exist programs that have the property `L` is meant to capture and that `L` cannot see having it. this is not a gap in a particular `L`; it is rice's theorem (no nontrivial semantic property of programs is decidable) together with diagonalization (a language restricted so that every program provably has the property, such as a total language, cannot express every program that in fact has it). so making incorrectness-relative-to-`L` unconstructible has a price that no choice of `L` removes: some correct programs are unwritable.
+
+what the design controls is where that price is paid and whether it is visible:
+
+- **pay it as refusal.** the deployment allows no decision records for semantic properties. then incorrectness relative to `L` is impossible by construction, with no door, and the price is that programs outside `L` are written elsewhere (a foreign boundary, which is itself a contract at the edge). fully sound, visibly incomplete.
+- **pay it as records.** the deployment allows a decision record to license a property `L` cannot check ("holds by X, X not in `L`"). then the record is the *only* place incorrectness relative to the intended property can enter, it is counted, and the count is the meter for how far `L` is from what the project needs.
+
+which of those a project runs is a dial, and it is the project's call. what is not a dial: there is no `L` for which the count is provably zero for every program anyone will want to write. the crescent notes already say this in their own words ("sound analyzers pay incompleteness somewhere visibly"); this design is that sentence applied to a codebook.
+
+### 8.4 fundamental: the spec is not the want, and there is no second term
+
+every check in this design compares two artifacts: a site and an entry, a body and a contract, a contract and a contract. "the contract says what was wanted" is not a comparison between two artifacts; the want is not represented anywhere, and a representation of it would be another spec with the same question attached. so no mechanism operating on representations can close this, and the reason is not undecidability (which is about hard questions with answers) but the absence of a second term to compare. the only closure is a person certifying the spec, which is the "user decides" floor from the source conversation.
+
+what the design does to it: shrinks it. forced decisions need no spec and cannot be wrong relative to a want, because they were not chosen. so the surface a person must certify is exactly the non-forced residual, `H(decisions | codebook)` in the decision-stream essay's units, and every tightening of the codebook makes it smaller. never zero, because a codebook that forced everything would express exactly one program.
+
+### 8.5 fundamental: the checker is trusted, not checked
+
+the codebook, the canonicalizers, the forcedness check, and the `L`-checker are themselves programs. their correctness relative to *their* specs has the same story as everything above, recursively, and it bottoms out: a system cannot certify its own consistency (second incompleteness). so there is a kernel that is trusted rather than checked. the design's only move is the lcf one: keep that kernel small, and make everything else derive from it so the trusted surface does not grow with the codebook. this is the "crescent must eat itself" spike from the decision-stream essay, stated as the third and last thing that cannot be closed.
+
+### 8.6 what "outperform heuristics" means after all that
+
+every rejection is a certificate (an entry, or the absence of one, or a failed `L`-obligation). every admission permanently closes a class instead of being re-guessed next run. the codebook is a reviewable spec, not weights. misses are either visible (records, verdict burden) or provably outside `L` (8.3), never silent. a heuristic approach has none of those properties and one this design lacks: recall on day one against a corpus nobody has tightened yet. that is the trade, and it is the trade the source conversation asked for.
 
 ---
 
