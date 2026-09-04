@@ -15,9 +15,11 @@ a heuristic is a rule that says "probably" and gives you nothing to check. `bits
 
 things that only *propose* (an llm, a ranking, a fuzzy match) are fine as long as nothing is accepted on their say-so.
 
+transformations are fine. any hand-written way of looking at the code is a lens, including ones that need knowing what a construct does (a control-flow graph; a map that sends a switch and a chain of `k === literal` tests to one dispatch table). a lens surfaces candidates. what is banned is using a lens to certify that two things are the same, or to rewrite code on its strength alone.
+
 ## 1. the mechanism
 
-pick a way to look at the code: bytes, tokens, the tree, names, comment presence, file layout. more than one is fine; each sees different things.
+pick a way to look at the code: bytes, tokens, the tree, names, comment presence, file layout, the control-flow graph's shape, a transformation that sends several shapes to one form, the bag of identifiers and literals a span uses. more than one is fine; each sees different things, and keys can be combined (control shape plus the values used plus the enclosing function puts a switch and its matching chain in one bucket and little else).
 
 what counts as "a place" comes from that pick. under the tree it's this kind of node under that parent; under tokens it's this token after those tokens; under names it's this word in that slot. pick differently and the places change: tree-sitter makes a braced `if` and a bare `if` two choices at one place, another grammar would make them two unrelated things. nothing makes one grouping the right one. so say which you used, use more than one, and where they disagree, that's a finding too.
 
@@ -29,7 +31,9 @@ one pass, linear. no threshold anywhere; the numbers are the report.
 
 the model is a model. pick one (parent kind as the place is what exists), use it. where two models disagree about a borderline entry, leave it alone.
 
-**what it cannot do.** two things that look different under every way you look are different to it. switch versus if-chain, two names for one idea, a loop versus the combinator that abbreviates it, a comment that restates the code: invisible. seeing that needs knowing what the code means, and that is out. exact repeats and same-place variation are what it sees.
+the control-flow lens is the one that turns cross-shape choices into same-place counts: the place is "this control shape" (a three-way dispatch), the choices are the surface forms that produce it (switch, chain, nested ternary), and the report is their distribution. under the tree lens those were two unrelated numbers.
+
+**what it cannot do.** it can show you two things that share a shape, or share content and position. whether they do the same job is yours, and often they don't: a switch and an if-chain are not the same thing. it never knows that two things mean the same, and it never fixes anything on the strength of a lens. two things that look different under every lens you use are invisible to it, and every lens has things it erases.
 
 ## 2. the two problems are one thing at two times
 
@@ -40,6 +44,8 @@ surfacing is validation done before writing. if a writer asks first, the duplica
 surfacing today, with the index normalize has: look up existing names by their first token (`parse…`) and by signature. no vocabulary machinery needed for that.
 
 ## 3. what you can build on top (all optional)
+
+the counting says what's usual at a place. it does not say a rewrite is safe at a site, and it does not say a program is right. fixing needs a proof the rewrite is legal there. correctness needs contracts. those are the layers below.
 
 **enforce.** turn a count into a rule: "this place uses form A." then new code is checked against it. a site that doesn't match is either fixed, or kept with a note saying why (a record: what, why, when this stops applying). notes are the meter: many notes means the rules are incomplete. records that just say "because" a hundred times don't compress, so they don't game anything.
 
@@ -63,7 +69,7 @@ anything you can parse into a tree of facts: code, config, filesystem layout, do
 
 ## 5. limits
 
-- **two different shapes for one meaning** is not detectable without semantics. out.
+- **that two things mean the same** is never known. a lens can put them in one bucket; only a person or a checker can say they're the same, and a checker beyond types doesn't exist yet.
 - **which of two equivalent forms is right** has no answer; consistency is the whole requirement.
 - **which form is right when they aren't equivalent** is the want; a person decides.
 - **what a spec means to say** can't be checked against anything; the spec is what it is. shrink what a person has to certify by forcing more; never zero.
