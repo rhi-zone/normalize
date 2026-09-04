@@ -17,17 +17,15 @@ things that only *propose* (an llm, a ranking, a fuzzy match) are fine as long a
 
 ## 1. the mechanism
 
-input: facts of the form (place, choice), one per site.
+input: data. count it: group it, and within each group tally the values. a value's cost is `-log₂` of its share of its group. the data is its own spec; there is no outside ground truth.
 
-count them. for each place, which choices were made and how often. a site's cost is `-log₂ p(choice | place)`, from the corpus itself. the corpus is its own spec; there is no outside ground truth.
-
-report it: per place, the distribution of choices and the sites of each minority choice, with the numbers. that's the output. things that match are repeats; things that differ at the same place are variation; things that match nothing are rare. what to do about any of it is the reader's.
+report it: per group, the distribution of values and the sites of each minority value, with the numbers. that's the output. things that match are repeats; things that differ within a group are variation; things that match nothing are rare. what to do about any of it is the reader's.
 
 one pass, linear. no threshold anywhere; the numbers are the report.
 
 given two sets of facts for the same code that disagree about a borderline entry, leave it alone.
 
-**what it cannot do.** it sees the facts it is given and nothing else. two sites with the same (place, choice) are the same to it; whether they do the same job is the reader's, and often they don't. it never says two things mean the same, and it never fixes anything on the strength of a count.
+**what it cannot do.** it sees the facts it is given and nothing else. two sites with the same group and value are the same to it; whether they do the same job is the reader's, and often they don't. it never says two things mean the same, and it never fixes anything on the strength of a count.
 
 ## 2. the two problems are one thing at two times
 
@@ -39,11 +37,11 @@ surfacing today, with the index normalize has: look up existing names by their f
 
 ## 3. what you can build on top (all optional)
 
-the counting says what's usual at a place. it does not say a rewrite is safe at a site, and it does not say a program is right. fixing needs a proof the rewrite is legal there. correctness needs contracts. those are the layers below.
+the counting says what's usual in a group. it does not say a rewrite is safe at a site, and it does not say a program is right. fixing needs a proof the rewrite is legal there. correctness needs contracts. those are the layers below.
 
-**enforce.** turn a count into a rule: "this place uses form A." then new code is checked against it. a site that doesn't match is either fixed, or kept with a note saying why (a record: what, why, when this stops applying). notes are the meter: many notes means the rules are incomplete. records that just say "because" a hundred times don't compress, so they don't game anything.
+**enforce.** turn a count into a rule: "this group uses form A." then new code is checked against it. a site that doesn't match is either fixed, or kept with a note saying why (a record: what, why, when this stops applying). notes are the meter: many notes means the rules are incomplete. records that just say "because" a hundred times don't compress, so they don't game anything.
 
-**style versus not.** if the forms at a place all mean the same thing (proven by a rewrite with its side conditions, e.g. `??` and `||` only when the left side can't be a falsy non-null value), use the most common one and fix the rest; switch forms only when it saves more than the rewrite costs; keep both on a tie. if they don't provably mean the same thing, the corpus can't tell a convention from a widespread mistake; a person says which, once.
+**style versus not.** if the forms in a group all mean the same thing (proven by a rewrite with its side conditions, e.g. `??` and `||` only when the left side can't be a falsy non-null value), use the most common one and fix the rest; switch forms only when it saves more than the rewrite costs; keep both on a tie. if they don't provably mean the same thing, the corpus can't tell a convention from a widespread mistake; a person says which, once.
 
 **correctness.** a contract is what a declaration promises: the signature (types), effects, and value-level facts (pre/post conditions). types are checked by the language's checker. effects and values need a checker that exists per language in research tools only; until then a declared contract is recorded as unchecked and counted. never put a contract in a comment; declare it, structured, and render the comment from it.
 
@@ -67,12 +65,11 @@ anything you can parse into a tree of facts: code, config, filesystem layout, do
 - **which of two equivalent forms is right** has no answer; consistency is the whole requirement.
 - **which form is right when they aren't equivalent** is the want; a person decides.
 - **what a spec means to say** can't be checked against anything; the spec is what it is. shrink what a person has to certify by forcing more; never zero.
-- **every way of looking at code is a choice**; none is the right one. use several; disagreements between them are findings too.
 - **a program is its behaviour.** everything else (names, shapes, decomposition, notes) is implementation and can vary. the ideal description is the behaviour and nothing more; no tool can know how far it is from that.
 
 ## 6. numbers
 
-fractal (504 ts files): `export function` 627 vs `export const … = () =>` 29; `??` 714 vs `||` 40; `for … of` 526 vs `.forEach` 40; `switch` 52 vs chain-shaped `else if (x === …)` arms 97. real minority forms at every place checked, in a well-kept corpus.
+fractal (504 ts files): `export function` 627 vs `export const … = () =>` 29; `??` 714 vs `||` 40; `for … of` 526 vs `.forEach` 40; `switch` 52 vs chain-shaped `else if (x === …)` arms 97. real minority forms in every group checked, in a well-kept corpus.
 
 dx.ts (181 lines, half comments): structure is ordinary (one rare construct, a return-ternary with zero corpus hits; ten unrolled identical guard lines); all three exported function names have a first token no other export uses; two defaults hidden in bodies; one comment reference that doesn't resolve (`opts.fallback`, the type has only `idParam`); one comment claim the body contradicts ("wires the rest for you"); and nearly all of the ninety comment lines restate the code or another symbol. this matches the study, which found dx.ts anomalous in names (5.5×) and comments (6.7×), not structure (1.6×).
 
