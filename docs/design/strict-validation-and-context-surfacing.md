@@ -79,6 +79,6 @@ per file, almost any file written without looking at the counts first gets flagg
 
 built: the counting (`normalize-mdl-core`, `-ast`, `-fs`; library and examples, no cli), exact clone detection (`analyze duplicate-*`), 94 builtin rules (about one with a fix), `normalize-refactor` recipes with `.refactor.scm` for nineteen languages, `normalize-cfg` (blocks and typed edges per function) for sixty-four, `normalize-ratchet` (counts), lsp/http/mcp, the daemon, `normalize init`.
 
-missing: the per-place report and a cli for it; richer fact producers (the encoders record node kind only today, and most of the real variation is in tokens, names, and control shape); exposing `type_refs` to rules; the operation-matching for raw edits; a checker beyond types (per language, research-grade).
+missing: the per-group report and a cli for it; exposing `type_refs` to rules; the operation-matching for raw edits; a checker beyond types (per language, research-grade).
 
 install path: `cargo install normalize` or `install.sh`, `normalize init`, findings on the first run with nothing configured.
