@@ -49,7 +49,14 @@ the invariant the whole design enforces, stated once:
 
 > **every site in the codebase is explained by at least one admitted explainer. nothing is anonymous.**
 
-"explained" is a membership test, not a score. (an earlier draft said "exactly one of" four fixed kinds; a site can be both a pattern instance and an operation's output, and the four were not exhaustive, see 1.3.) this is the refinement of the source conversation's "no anonymous residual": residual was framed there as "costs anomalously many bits." here it is "matched by no codebook entry." the bit cost is used exactly once in the mechanism, at admission (section 3.2), never at the per-site gate.
+"explained" is a membership test, not a score. (an earlier draft said "exactly one of" four fixed kinds; a site can be both a pattern instance and an operation's output, and the four were not exhaustive, see 1.3.)
+
+**explained is not fixed. the claim is total detection, not total resolution.** two different claims, and only the first is made:
+
+- **detection is total, asymptotically.** every site is either explained or rejected; nothing is silently neither. what "explained" can mean grows by admission (1.1, 8.3) toward covering everything, and the pair no admitted relation connects is still two visible things, never a silent miss (3.7). when a later section says the mechanism "catches" or "rejects" almost all real code, that is this claim: every inconsistency is *flagged*, with a certificate.
+- **resolution is partial, on purpose, and stays partial.** of what is flagged: a style-class site conforms automatically (2.2, 3.6); a semantic-class site waits for a person to ratify the verdict and then conforms; and a site whose deviation is intended gets a decision record and is **never corrected**, because the record *is* its explanation. a decision record is a licensed exception, and licensed exceptions are permanent residents, not a queue that empties. so "every site explained" is reached by a mix of fixing and licensing, and the licensed share is exactly the note-burden meter, which the design drives down and never to zero (8.4).
+
+so the mechanism promises that nothing slips through, not that nothing stays. a reader who takes "rejects 99.99% of programs" (section 11) as "auto-fixes 99.99% of programs" has read the second claim into the first. this is the refinement of the source conversation's "no anonymous residual": residual was framed there as "costs anomalously many bits." here it is "matched by no codebook entry." the bit cost is used exactly once in the mechanism, at admission (section 3.2), never at the per-site gate.
 
 ### 1.1 complete by construction, open by admission: which sets are which
 
@@ -561,7 +568,7 @@ the stated goal is to eliminate all inconsistency and all incorrectness, prefera
 
 *inconsistency* is a relation between the artifact and the codebook. both are artifacts. *incorrectness* is a relation between the artifact and a specification, and a specification is a stand-in for a want that is not an artifact. so:
 
-- **inconsistency is fully eliminable by construction.** every class has a verdict (1.1); every verdict can be *forced*; forced verdicts are enforced by the operation layer so a non-conforming form cannot be constructed (section 5, with raw writes refused). for style classes the pick needs no human: the mdl inequality (3.2) selects the mode deterministically, and there is no "wrong" style, only a chosen one. names are forced renderings of concept paths (4.3). layout is a canonicalizer like any other. there is no fundamental limit anywhere in this column.
+- **inconsistency is fully eliminable by construction**, in the sense of section 1: every site explained, by conforming or by a licensed record, with nothing anonymous; not in the sense of every site auto-corrected. every class has a verdict (1.1); every verdict can be *forced*; forced verdicts are enforced by the operation layer so a non-conforming form cannot be constructed (section 5, with raw writes refused). for style classes the pick needs no human: the mdl inequality (3.2) selects the mode deterministically, and there is no "wrong" style, only a chosen one. names are forced renderings of concept paths (4.3). layout is a canonicalizer like any other. there is no fundamental limit anywhere in this column.
 - **incorrectness relative to a stated spec in `L` (1.2) is fully eliminable by construction.** that is soundness: every declaration carries an `L`-contract, every fill is checked against it, every parent is verified against its children's contracts (3.4), duplication is refused at declaration by `L`-entailment (8.2). `L` is a process, not an object, and 8.3 states the rule the process has to obey.
 - **incorrectness relative to the want** is the settled floor, 8.4.
 
