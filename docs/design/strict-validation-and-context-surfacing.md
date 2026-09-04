@@ -59,7 +59,7 @@ the counting says what's usual at a place. it does not say a rewrite is safe at 
 
 **editing.** the edit primitives are assert a fact, retract a fact; complete for any finite structure. named operations (rename, extract function, add parameter) are compositions that keep references intact; `normalize-refactor` has these. raw text edits are parsed and matched to operations; what doesn't match is counted.
 
-**comments.** a comment may render what a thing is for (its name's concept, or a note's why), what it promises (its contract), or point somewhere. a comment that narrates the body, or restates the signature, or restates another symbol's body, says nothing the code doesn't and is deleted. the only authored prose is a note's "why."
+**comments.** a comment may render what a thing is for (its name's concept, or a note's why), what it promises (its contract), or point somewhere. a comment that narrates the body, or restates the signature, or restates another symbol's body, says nothing the code doesn't. what the tool can check: a reference that doesn't resolve, and a comment with no name, note, or contract behind it; both are flagged. whether a sentence restates the code is the reader's call. the only authored prose is a note's "why."
 
 **writing through the tool.** an agent asks "does this exist" before declaring, declares with holes, fills them with operations. the agent proposes; the checks accept or reject; nothing is taken on its word. that is how an llm-driven workflow and a no-llm mechanism coexist.
 
@@ -86,8 +86,8 @@ per file, almost any file written without looking at the counts first gets flagg
 
 ## 7. what exists
 
-built: the counting (`normalize-mdl-core`, `-ast`, `-fs`; library and examples, no cli), exact clone detection (`analyze duplicate-*`), 94 builtin rules (about one with a fix), `normalize-refactor` recipes for five languages, `normalize-ratchet` (counts), lsp/http/mcp, the daemon, `normalize init`.
+built: the counting (`normalize-mdl-core`, `-ast`, `-fs`; library and examples, no cli), exact clone detection (`analyze duplicate-*`), 94 builtin rules (about one with a fix), `normalize-refactor` recipes with `.refactor.scm` for nineteen languages, `normalize-cfg` (blocks and typed edges per function) for sixty-four, `normalize-ratchet` (counts), lsp/http/mcp, the daemon, `normalize init`.
 
-missing: the per-place report and a cli for it; anonymous tokens and identifiers as streams (the encoders skip both today, which is where most of the real variation lives); exposing `type_refs` to rules; the operation-matching for raw edits; a checker beyond types (per language, research-grade).
+missing: the per-place report and a cli for it; anonymous tokens, identifiers, and tree-sitter field names as streams (the encoders record node kind only today, and that is where most of the real variation lives); a canonical shape hash over the cfg and cfgs cut per statement rather than per function; the identifier/literal bucket and the switch-and-chain map; exposing `type_refs` to rules; the operation-matching for raw edits; a checker beyond types (per language, research-grade).
 
 install path: `cargo install normalize` or `install.sh`, `normalize init`, findings on the first run with nothing configured.
