@@ -31,22 +31,25 @@ everything below is designed against this definition. where a piece can't meet i
 
 the source conversation settled that consistency = compressibility and that a codebase is its own spec. the decision-stream essay names the thing the corpus compresses against: the **codebook**, the small shared dictionary of structure such that every part of the codebase is cheap to describe *given* the dictionary.
 
-this design makes the codebook a concrete, queryable artifact with four kinds of entry. all four are explicit, versioned, and inspectable. nothing in the codebook is inferred at query time.
+this design makes the codebook a concrete, queryable artifact. its entries are **explainers**: each is a deterministic function from a site to "explained by this entry" or not, admitted with a statement of what grounds it. the kinds of explainer are an open set (1.3 says why); the ones this doc uses are:
 
-| entry kind | what it is | what it explains |
+| explainer kind | what it is | what it explains |
 |---|---|---|
 | **pattern** | a verdict on a decision class: which canonical forms (under a named canonicalizer, section 3) are admitted at that class. every class has a verdict by construction, see 1.1 | "this shape, here, is normal" |
 | **word** | a vocabulary entry: lemma, part of speech, contract (checkable constraints on anything named with it), `distinct-from` list | "this name means this concept and nothing else" |
-| **operation** | a named, correct-by-construction edit, defined as a fixed composition of tree-edit primitives | "this is how code gets changed" |
+| **operation** | a named, correct-by-construction edit, defined as a fixed composition of tree-edit primitives | "this is how code got here" |
+| **contract** | a commitment on a declaration (1.2); explains a site that is forced by unification against committed use sites, or by dataflow between committed steps (3.4) | "nothing else could go here" |
 | **decision** | reference (a selector, possibly matching many sites) + reason + invalidation condition | "this site deviates on purpose, and here is the license" |
 
-a **hole** (a declared unimplemented step, a deferred type, an unfilled body) is a decision whose reason is "deferred" and whose invalidation condition is "when filled," and which carries a **contract**: the commitment the level above verifies against and the eventual fill is verified against (3.4). it is not a separate entry kind. this matters: every in-progress state of a top-down design is fully accounted for under the same rule as a finished one.
+the decision explainer is special in one way only: it is the one whose license is written by a person rather than derived, so its count is the meter (section 6).
+
+a **hole** (a declared unimplemented step, a deferred type, an unfilled body) is a decision whose reason is "deferred" and whose invalidation condition is "when filled," and which carries a **contract**: the commitment the level above verifies against and the eventual fill is verified against (3.4). it is not a separate kind. this matters: every in-progress state of a top-down design is fully accounted for under the same rule as a finished one.
 
 the invariant the whole design enforces, stated once:
 
-> **every site in the codebase is explained by exactly one of: a pattern it instantiates, a word contract it satisfies, an operation that produced it, or a decision that licenses it. nothing is anonymous.**
+> **every site in the codebase is explained by at least one admitted explainer. nothing is anonymous.**
 
-"explained" is a membership test, not a score. this is the refinement of the source conversation's "no anonymous residual": residual was framed there as "costs anomalously many bits." here it is "matched by no codebook entry." the bit cost is used exactly once in the mechanism, at admission (section 3.2), never at the per-site gate.
+"explained" is a membership test, not a score. (an earlier draft said "exactly one of" four fixed kinds; a site can be both a pattern instance and an operation's output, and the four were not exhaustive, see 1.3.) this is the refinement of the source conversation's "no anonymous residual": residual was framed there as "costs anomalously many bits." here it is "matched by no codebook entry." the bit cost is used exactly once in the mechanism, at admission (section 3.2), never at the per-site gate.
 
 ### 1.1 complete by construction, open by admission: which sets are which
 
@@ -54,7 +57,7 @@ the invariant the whole design enforces, stated once:
 
 complete by construction, meaning there is no state in which a thing is neither covered nor rejected:
 
-- **the decision-class space.** a decision class is a place the grammar offers more than one alternative (a parent kind with more than one admissible child kind, a construct with more than one form, a symbol kind that needs a name). that set is enumerable from the grammar and the naming grammar. it is finite and it is closed, in the source conversation's legitimate sense: it mirrors the grammar's own sum types. so the codebook holds a **verdict for every class**, never "no entry": *forced* (one admitted form), *multimodal* (m admitted forms, each an explicit entry), or *free* (no admitted form; every site in this class needs its own decision record). the default verdict for a class nobody has tightened is *free*, which is the strict one: it accepts nothing without a record. openness is only ever "which classes have been tightened from free to forced/multimodal," and tightening is what mdl admission (3.2) does. a class can never be in an "unvisited" state that silently accepts.
+- **the decision-class space, per canonicalizer and per grammar version.** a decision class is a place a canonicalizer's domain offers more than one alternative (for the positional canonicalizer: a parent kind with more than one admissible child kind, enumerable from the grammar's `node-types`; for the naming canonicalizer: a symbol kind that needs a name; for the layout canonicalizer: a directory that needs children). each canonicalizer declares its class space as part of its admission, and each such space is finite and closed in the source conversation's legitimate sense: it mirrors a sum type the canonicalizer's domain already has. what is open is the set of canonicalizers and the grammar version, and a change to either is a whole-corpus transaction like any other. so the codebook holds a **verdict for every class**, never "no entry": *forced* (one admitted form), *multimodal* (m admitted forms, each an explicit entry), or *free* (no admitted form; every site in this class needs its own decision record). the default verdict for a class nobody has tightened is *free*, which is the strict one: it accepts nothing without a record. openness is only ever "which classes have been tightened from free to forced/multimodal," and tightening is what mdl admission (3.2) does. a class can never be in an "unvisited" state that silently accepts.
 - **the accepted corpus.** the gate rejects any site with no explanation. so at every commit, every site in the codebase is explained. a gap in the pattern, word, or operation sets does not produce an unexplained site; it produces a rejection or a decision record. the codebook is complete over the codebase by construction, independent of how mature its entries are.
 - **edits.** tree-edit primitives are provably complete for tree transformations; every edit is an operation or a counted raw write. no edit is unreachable and no edit is unaccounted.
 
@@ -75,7 +78,7 @@ the bootstrap cost this implies is real and is the meter, not a gap: on day one 
 
 > a contract is the set of propositions a declaration commits to, that anything above it may rely on and anything filling it must satisfy.
 
-it has layers, and the layer boundary is exactly "what the current checker's language can carry":
+it has layers, the layer boundary is exactly "what the current checker's language can carry," and the ladder is open (a new checker is a new rung). the current rungs:
 
 | layer | example proposition | who discharges it |
 |---|---|---|
@@ -86,6 +89,30 @@ it has layers, and the layer boundary is exactly "what the current checker's lan
 the type/value line moves as the type language grows: `port: u16` is type-level and `1 ≤ port ≤ 65535` is value-level in rust, and the same proposition is type-level in a refinement-typed language (`port: {n: u16 | 1 ≤ n ≤ 65535}`). so "no checker for contracts beyond types" means, concretely: propositions about *which* values (not which *kinds* of values) have no discharger until the fact base carries a decidable value theory. an example of a top-down obligation that lives there: `main` commits "if `load` returns `Ok` then `run` receives a config whose `path` is absolute"; it follows from `load`'s postcondition and `run`'s precondition, and only a value-level checker can say so.
 
 section 8 refers to the fragment the checker can discharge as `L`. everything below is relative to that `L`, and `L` is a thing the design chooses and grows, not a fixed fact about the world.
+
+### 1.3 register of closed sets, each with its grounding
+
+rule applied to the whole doc: **anything without an objective truth behind its closure is open by admission.** a closed set is legitimate only when it mirrors something already closed (a proof of completeness, a cardinality, a sum type the domain has). the sets this design keeps closed, and why:
+
+| closed set | grounding |
+|---|---|
+| tree-edit primitives: insert, delete, relabel | provably complete for tree-to-tree transformation (the tree edit distance basis) |
+| verdict kinds: forced, multimodal, free | the cardinality of the admitted subset of a class: 1, more than 1, 0. exhaustive by arithmetic. context-conditional verdicts are the same three indexed by context; "unreviewed" (1.1) is a dial on *free*, not a fourth kind |
+| "forced" | admissible set has cardinality 1 |
+| the two query directions, `explain` and `provide` | a binary relation has exactly two directions |
+| the two edit layers, primitives and compositions | basis versus span; a partition, not a taxonomy |
+| the decision-class space of one canonicalizer at one grammar version | mirrors the sum types of that canonicalizer's domain (1.1) |
+
+everything else that looks like a fixed list in this doc is open, and the earlier drafts had several of them closed by convenience. corrected:
+
+- **explainer kinds** (section 1): were four, presented as exhaustive; they were not (forcedness by unification explained sites and was none of them). open; the table lists the current five.
+- **surfacing keys** (2.1): were "three keys"; they are the admitted explainers read in the `provide` direction, so one per explainer, open.
+- **contract layers** (1.2): type / effect / value is the current ladder, the same one `inferred-opinionation.md` lists; the ladder is open (a new checker adds a rung).
+- **the forcedness table** (3.4): one row per explainer, open.
+- **the identifier splitter** (4.1): an earlier draft called snake/camel/pascal/kebab splitting "unambiguous." camel case with initialisms (`parseHTTPRequest`) is not; a split rule is a convention, admitted per project like the rest of the naming grammar.
+- **the decision-record schema** (section 6): reference, reason, invalidation are *required* fields; they are the minimal schema by the user's judgement, which is not a proof of completeness, so further fields are open by admission (a `supersedes` link, an `alternatives` list, whatever a project needs), never silently.
+- **what a canonicalizer erases** (3.1): named-nodes-only, leaf-text erasure, body erasure are choices grounded in an empirical study, not in a proof; each is part of that canonicalizer's declaration, not a fixed rule of the design.
+- **the naming grammar's productions and prefixes** (4.1): already open per project; restated here so the example grammar is not read as the grammar.
 
 ---
 
@@ -110,7 +137,7 @@ what surfacing does *not* cover, and the source conversation was right to flag: 
 
 ### 2.1 the three surfacing queries
 
-`provide(intent)` is not one lookup. three keys into the same codebook, each deterministic:
+`provide(intent)` is not one lookup. it is every admitted explainer read in reverse, so the set of keys is open (1.3); the three that exist for the explainers this doc names, each deterministic:
 
 1. **by concept path.** the writer names the thing first (`parse ∘ config`), the name is parsed under the naming grammar (section 4), and the resulting path is looked up in the concept trie. hit → "already exists, here." prefix hit (`parse ∘ config` exists, `parse ∘ config ∘ strict` does not) → "this is a variant; extend, don't duplicate." miss → proceed, and the name is now reserved.
 2. **by contract.** the writer states the signature (`&Path → Result<Config>`) and the codebook returns everything whose contract unifies with it. this is hoogle. it works even where the vocabulary is thin, and it catches the case where two people used different words for the same shape (section 4.4 says what happens next). it needs type facts, which `normalize-facts` extracts (`type_refs` table) but does not yet expose to rules (`docs/design/inferred-opinionation.md` names this gap).
@@ -178,7 +205,7 @@ so the construction order holds. three things had to be pinned down for that to 
 
 **what a level may commit to: only what is forced, and forcedness is checked, not judged.**
 
-an earlier draft of this section said "commit only what is decidable at this level" and called that the writer's judgement. that bar is wrong: "decidable" still lets a writer pick one of several admissible options and call it a commitment, and a pick can be wrong in a way that is only discovered from below. the bar is **forced**: given the codebook and everything already committed above, the admissible set at this site has exactly one element. that is a check, and it is the same check at every kind of site:
+an earlier draft of this section said "commit only what is decidable at this level" and called that the writer's judgement. that bar is wrong: "decidable" still lets a writer pick one of several admissible options and call it a commitment, and a pick can be wrong in a way that is only discovered from below. the bar is **forced**: given the codebook and everything already committed above, the admissible set at this site has exactly one element. that is a check, and it is the same check at every kind of site; the table has one row per explainer and is open with them (1.3):
 
 | site kind | admissible set is computed by | forced iff |
 |---|---|---|
@@ -226,7 +253,7 @@ this is the deterministic answer to semantic duplication. the source conversatio
 
 ### 4.1 grammar
 
-an identifier is split by the language's case convention (deterministic: snake, camel, pascal, kebab are all unambiguous splits) into tokens, and the token sequence is parsed under a grammar per symbol kind. the shape is well-attested prior art (caprile and tonella; rust api guidelines; go's interface-satisfaction naming):
+an identifier is split by a declared split rule (snake and kebab are unambiguous; camel and pascal are not once initialisms appear, `parseHTTPRequest`, so the rule is a per-project admission like the rest of the grammar) into tokens, and the token sequence is parsed under a grammar per symbol kind. the shape is well-attested prior art (caprile and tonella; rust api guidelines; go's interface-satisfaction naming):
 
 ```
 function   := verb object? qualifier*
@@ -307,7 +334,7 @@ settled in the source conversation and restated with the repo mapping:
 
 - **primitive layer, closed.** insert / delete / relabel on tree nodes. closed because provably complete for tree transformations (tree edit distance's basis), which is the only legitimate reason for a closed set. carries no correctness guarantee beyond well-formedness of the tree.
 - **operation layer, open.** named operations (rename, extract-function, add-parameter, add-import, declare-with-hole, fill-hole, ...), each a fixed composition of primitives that guarantees a well-formed *semantic* result (extract-function handles free-variable capture by construction). open by admission: a new operation is admitted with its composition and the property it guarantees. `normalize-refactor` already has exactly this layering (actions → recipes → executor, with rename, extract_function, inline_*, introduce_variable, move_item, add_parameter as recipes) and `.refactor.scm` per-language captures underneath. that crate is the operation layer's home; it is not a separate concept.
-- **raw text writes are accounted deviations, and the door can be closed.** a write that goes through neither layer (an agent's `Edit` tool, a human in vim) is an edit the codebook cannot explain by an operation. while it is allowed it is a decision record with reason "no operation expresses this" and it is counted, and the count is the meter for where the operation vocabulary is incomplete. but nothing requires allowing it: the primitive layer is complete, so every edit is reachable without raw text, and a deployment can refuse raw writes outright. the escape hatch exists because today's writers (llms, editors) emit text, which is a tooling-maturity fact, not a designed residual. its target count is zero.
+- **raw text writes are accounted deviations, and the door can be closed.** a write that goes through neither layer (an agent's `Edit` tool, a human in vim) is an edit the codebook cannot explain by an operation. while it is allowed it is a decision record with reason "no operation expresses this" and it is counted, and the count is the meter for where the operation vocabulary is incomplete. but nothing requires allowing it: the primitive layer is complete, so every edit is reachable without raw text, and a deployment can refuse raw writes outright. the escape hatch exists because today's writers (llms, editors) emit text, which is a tooling-maturity fact, not a designed residual. its target count is zero. the deterministic route there is a **lift**: parse the text, diff it against the tree, express the diff as primitives (always possible, the basis is complete), then match the primitive sequence against the admitted operations' compositions. a match *is* that operation and carries its guarantee; only the unmatched residue is a raw write and gets its record. so raw text is never rejected outright and never trusted as-is; it is lifted, and the count measures what the operation vocabulary could not lift.
 
 why this is the frictionless form of strictness: an operation is checked at application with full context and rejects with a local reason ("this name does not parse", "this hole's contract is `Result<_>`, you gave `_`"). rejections are small, early, and about one thing. that is the "dense oracle" the decision-stream essay argues for, and hazel / snap! are the existence proof that full expressiveness is reachable this way without dropping to raw text (the source conversation settled that as "obviously everything").
 
@@ -417,4 +444,32 @@ for orientation only. which of these get built, and in what order, belongs in TO
 | `provide` by position | the top-down model exists; no query surface reads it in the "what is expected here" direction |
 | `provide` by contract | `type_refs` extracted into sqlite; not exposed to rules or queries |
 | `explain` as membership gate | nothing; both mdl encoders emit rankings |
-| meters (note-burden, raw-write count, manual-invalidation count) | `normalize-ratchet` holds `f64` counts, which is enough for all three |
+| meters (note-burden, raw-write count, manual-invalidation count, and whatever else a project admits) | `normalize-ratchet` holds `f64` counts, which is enough for counts |
+
+---
+
+## 10. feasibility
+
+a real check, per piece, independent of what normalize already has. "feasible" means: built somewhere, or a straightforward composition of things built somewhere. the ranking at the end is by risk, not by effort.
+
+| piece | status of the tooling it needs | verdict |
+|---|---|---|
+| structural, positional, layout canonicalizers | exist (`normalize-mdl-*`, `normalize-code-similarity`) | done, low risk |
+| class enumeration from the grammar | tree-sitter ships `node-types.json` per grammar, which is exactly the parent/child sum-type table | easy |
+| verdicts, membership gate, exact admission inequality | a declared code length under the model (arithmetic coding over the same counts the mdl crates already keep) and a store of verdicts | engineering, low risk. the only care point is making the encoding exact and versioned so the inequality is reproducible |
+| whole-corpus transactions with certificates naming premises | incremental computation with dependency tracking; `salsa` (rust, what rust-analyzer is built on) is precisely "derivations name their inputs, recompute dependents" | well-trodden, moderate engineering |
+| decision records with executable invalidation | queries over the index; normalize's datalog rule engine already evaluates exactly this kind of query | easy |
+| rewrite canonicalizer (normal forms under admitted rules) | e-graphs; `egg` (rust) gives equivalence-under-a-rule-set deterministically and fast | feasible, moderate; the rule sets are per language and open |
+| naming grammar, vocabulary with contracts, concept trie, indistinguishability report | identifier parsing is trivial; word contracts are predicates over signature facts normalize already extracts (`type_refs`); matching "exactly one word's contract fits" is a small constraint check | feasible, moderate. the cost is bootstrapping a vocabulary on a legacy corpus (8.2), which is human time, not tooling |
+| operation layer (correct-by-construction moves) | `normalize-refactor` has the layering and five languages of `.refactor.scm`; each new operation and each new language is a grind of scope and free-variable handling | feasible, breadth is the cost. for *agents* this is an api and is fine; hazel-grade never-unparseable editing for *humans* across many languages is a research-grade ux and is not required by anything here |
+| refusing raw writes from llm agents | agents emit text. the deterministic lift: parse the text, diff against the tree, express the diff as primitives (always possible, the basis is complete), then pattern-match the primitive sequence against admitted operations' compositions; a match is that operation, a non-match is a raw write and gets its record | feasible and worth stating in section 5: raw text is never rejected outright, it is lifted, and only the unliftable residue is counted |
+| type-layer contracts and forcedness by unification | **needs a real typechecker per language.** normalize is tree-sitter based and has none. rust: `rustc`/rust-analyzer; typescript: `tsc`; python: pyright, partially; javascript and most of the 99 grammars: nothing. and none of those checkers export derivations, so "certificates name their premises" is unavailable at this layer; the fallback is full re-typecheck on any change, which is what compilers do anyway | **biggest engineering risk.** design-sound; practically it is per-language integration with heterogeneous external tools, available only where a queryable checker exists, and everywhere else the type layer is empty and the mechanism degrades to structural plus naming |
+| value-layer `L` (refinement types, smt-backed obligations, strongest postconditions) | exists per language as research-to-early-production verifiers (liquid haskell; dafny, f\*; prusti, creusot, verus, kani for rust), each with its own dialect and heavy annotation burden | **design-sound and practically infeasible as a language-agnostic facility today.** feasible for one language designed for it, which is what crescent is. for normalize this rung stays a record-and-count rung for the foreseeable future |
+| `provide` by contract (hoogle-style search) | type normalization per language, on top of the type layer | follows the type layer's fate |
+
+the two pieces that are hard regardless of normalize's infrastructure:
+
+1. **the type layer's dependence on external per-language checkers.** the design needs unification against committed use sites. no language-agnostic tool provides that, and building typecheckers for arbitrary grammars is not on the table. mitigation: integrate the few checkers that exist (rust first), accept full recomputation instead of dependency-tracked certificates at that layer, and let untyped languages run with an empty type layer. this is where "outperform heuristics" is weakest in practice: for a language with no checker, the mechanism can only enforce structure and naming, and every value-level claim is a record.
+2. **value-level discharge across languages.** not a normalize problem; a language-design problem. the doc's `L` rungs above types are honest about being unbuilt, and the feasibility statement is that they get built inside a language that is designed to carry them, not bolted onto ninety-nine grammars.
+
+everything else is engineering with known tools. the core (verdicts, gate, admission inequality, transactions with dependency tracking, records with executable invalidation, naming layer, rewrite canonicalizer, lifted raw writes) composes from `salsa`, `egg`, tree-sitter's `node-types`, and what the repo already has. that core is a serious multi-month build, not a research project, and it delivers the inconsistency half of section 8.1 in full and the correctness half up to the type layer of whichever languages have a checker to integrate.
