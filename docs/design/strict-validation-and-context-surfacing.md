@@ -315,6 +315,15 @@ net: the whole-program top-down claim holds for construction and for verificatio
 
 ---
 
+### 3.5 comments are sites
+
+the conversation this doc comes from started at "llm-written comments are garbage," and the doc had not said where comments live in the mechanism. they are named nodes, so they are sites, and two explainers already cover them:
+
+- **presence** is a positional class like any other: (parent kind → `comment`) has a verdict. "doc comment on every export," "no banner comments," "no comment inside a function body" are verdicts, admitted from the corpus or authored, and a comment where the verdict says none is unexplained.
+- **content** is the prose instance of the mechanism (1.5, `docs-coherence-concept-registry.md`): references in a comment (`opts.fallback`, a symbol name, a file path) are facts that must resolve, so a comment naming a field that does not exist is a broken reference and is rejected; a comment that restates a definition that lives elsewhere instead of referencing it is a restatement, which is the redundancy the docs-coherence explainer refuses; a comment that restates what the adjacent code already says in its types ("all optional" beside five `?` fields) is a paraphrase of a zero-bit fact and is what the rewrite canonicalizer, pointed at prose, sees as redundant.
+
+so the "llm comments" problem is not a separate problem: it is broken references, restatement, and paraphrase, each caught by an explainer that exists for other reasons. section 11 walks a real specimen and most of what it flags is exactly this.
+
 ## 4. the naming layer: grammar, vocabulary with contracts, concept trie
 
 this is the deterministic answer to semantic duplication. the source conversation got as far as "grammar and closed vocabulary, composable primitives, human decides what is new." this section fills in the mechanism, and section 4.4 is the part that makes it deterministic rather than curated.
@@ -550,3 +559,51 @@ two obligations are hard regardless of which approach meets them:
 2. **value-level discharge across languages.** not a normalize problem; a language-design problem. the `L` rungs above types are unbuilt and stay so until they are built inside a language designed to carry them, not bolted onto ninety-nine grammars.
 
 every other obligation is met by engineering with known tools and real adapters. meeting them, by whichever approaches get picked, delivers the inconsistency half of 8.1 in full and the correctness half up to the type layer of whichever languages have a checker to integrate. how long that takes depends on the picks, and the picks are decisions this doc records the shape of and does not make.
+
+---
+
+## 11. a hand trace on a real specimen
+
+the question this answers: is the design specific enough to *predict* what it does to real code, and does the prediction land near "almost all real programs are rejected"? walked by hand, no build, on the specimen the source conversation already used: `fractal/packages/http-api-projector/src/dx.ts` (181 lines, three exported functions, three exported types, about half the lines are comments). corpus for verdicts: fractal's 504 typescript files, sampled with grep where the trace needed a class's distribution. counts below are from those greps, not estimates.
+
+**what the trace needs, and what it does not have.** a trace is relative to a codebook state. on day one every class is *free* (1.1) and every site needs a record, which rejects the file trivially and says nothing. the informative state is after mdl tightening from the corpus, and the admission inequality (3.2) cannot be run by hand, so each class verdict below is read off the corpus distribution and marked as "would plausibly be forced" or "would stay multimodal." that is the first thing missing: the verdicts are inferred from counts, not computed. the second: fractal has no declared naming grammar or vocabulary, so the naming layer is run against the doc's example grammar (function := verb object?, type := noun phrase) and a vocabulary read off the corpus's own verb distribution. the third: fractal declares no value-level contracts, so that rung is empty and certifies nothing. with those three stated, the rest is mechanical.
+
+**structural layer.** dx.ts's constructs against fractal's distribution:
+
+| class | dx.ts | corpus | likely verdict | result |
+|---|---|---|---|---|
+| exported function form | `export function` ×3 | `export function` 627 vs `export const … = (` 29 | forced: `export function` | explained |
+| optional-field guard | `!== undefined` ×10 | `!== undefined` 522 vs truthiness `if (x.y) {` 16 | forced: `!== undefined` | explained |
+| default via `??` | ×2 | 714 occurrences | forced or dominant mode | explained |
+| build-up of a `Record<string, T> = {}` by conditional assignment | ×3 | present in 68 files | admitted mode | explained |
+| braceless one-line `if (…) x = …` | ×7 | 237 occurrences | admitted mode | explained |
+| braceless `if` with the statement on the next line (lines 129–139) | ×3 | ~71 occurrences | admitted, minority mode | explained, or a record if the verdict forces the one-line form |
+| `return cond ? a : b` as the whole return | ×1 | 0 hits for a multi-line return-ternary in the corpus | free or unseen | **record** |
+| banner comments `// =====` | ×3 | 163 files | admitted mode | explained |
+
+so on the order of several hundred structural sites, roughly one class is unexplained. dx.ts is ordinary typescript by shape, which is what the study measured (structure entropy 1.58× the mean, not extreme).
+
+**naming layer.** functions under verb + object: `crud` (no verb; the corpus's constructor verbs are `create` ×27 and `to`/`from` ×233), `restCrud` (adjective + noun, no verb), `httpProjection` (noun phrase; the corpus has `project` ×7 as the verb). all three exported function names fail the grammar, and none of their tokens is a corpus verb, so each is a candidate word at admission with no word to be forced to. the corpus has a few dozen noun-named exports of its own (`fallback`, `pipe`, `source`, `kebabCase` …) out of 627, so the class "function name without a verb" is a real minority mode; whether it is admitted or forced away is a verdict. types `CrudHandlers`, `RestCrudOptions`, `HttpProjectionOptions`: noun phrases, explained. the type fields `list / create / get / update / delete` are verbs in noun positions; explained only if a verdict admits "operation-map keys are verbs," which api-tree's convention does. locals `children`, `rootChildren`, `idChildren`, `idParam`, `transforms`: nouns, explained; `rewrite` as a function-valued local: verb, needs the verdict "function-valued locals may be verbs," which the corpus's own style supports. **net: 3 of 3 exported function names unexplained**, everything else explained or one verdict away.
+
+**contract layer.** typescript, so a checker exists. the three signatures unify with their use sites (`dx.test.ts`, and `api()` / `op()` / `composeTransforms()` from the imports); nothing is over-committed, nothing is flagged. the `?? "id"` default and `opts = {}` are value-level facts with no declared contract, so they are neither flagged nor certified. this layer explains the signatures and says nothing else, which is what "empty value rung" looks like.
+
+**duplication.** `crud` and `restCrud` each unroll five statements of identical shape (`if (handlers.X !== undefined) children.X = op(handlers.X, http.Y, …)`), ten in all, differing only in leaf text. the bottom-up canonicalizer sees one shape ×10. whether that is unexplained depends on the verdict for "n sibling statements of one shape differing only in leaves"; under the admission inequality a table plus a loop describes it in fewer bits than ten unrolled lines, so the forced form is plausibly the folded one, and the unrolled form is a **record** ("unrolled on purpose because …") or a rewrite. `crud` vs `restCrud` as a pair is the semantic-paraphrase case: different names, overlapping contracts (`CrudHandlers → Node`), and the `restCrud` doc comment spends eleven lines explaining that it is not a duplicate of `crud`. under `provide` by contract (2.1), declaring `restCrud` would have returned `crud` as an entailment candidate, and the distinction ("REST shape, not flat sibling keys") would be a recorded `distinct-from` at declaration instead of prose. one **record**.
+
+**comments (3.5).** about 90 of 181 lines. presence: fractal averages 28 line comments per file and 442 of 504 files carry jsdoc, so comment presence is an admitted mode and dx.ts's density (~50% versus the corpus's ~18% comment-to-code line ratio) is only a record if a density verdict exists, which is unlikely. content is where the flags are:
+
+- line 115, `opts.fallback`: `opts` is `RestCrudOptions`, which has one field, `idParam`. the reference does not resolve (the comment means the second argument of the inner `api()` call). **broken reference, rejected.** this is the "confidently wrong" example the source conversation kept returning to, and it is caught by referential integrity, the cheapest explainer in the doc.
+- line 30, "All optional", beside five `?` fields: a paraphrase of a zero-bit fact. line 44, "not all five operations are required": the same fact restated a second way. **paraphrase pair, the exact example the source conversation used**; both are redundancy under the prose canonicalizer.
+- lines 95–113: the mechanics of `applyMoveTo`, `fallback()`, and `library-api`'s tree are restated here instead of referenced. **three restatements** under the docs-coherence rule.
+- lines 90–93 and the `restCrud` block generally: prose asserting that this is "genuinely different" from `crud()`. that is a decision record written as a comment; under the mechanism it is the `distinct-from` from the duplication row, and the prose form is a restatement of it.
+- the file header (lines 1–11) and the `httpProjection` doc restate the function signatures and the import list. **restatement**.
+
+**tally.** on a codebook tightened from fractal: structural sites, hundreds explained, about one class unexplained; names, three of three exported functions unexplained; signatures, all explained, value rung empty; duplication, one or two records; comments, one broken reference, one paraphrase pair, roughly five restatements. call it a dozen unexplained sites out of several hundred, concentrated exactly where the study measured dx.ts as anomalous (identifiers 5.5× the mean, comments 6.7×, structure only 1.58×). the mechanism as designed reproduces the study's finding by membership instead of by entropy, on the same file, with reasons attached to each flag.
+
+**what "99.99% of programs" means after this.** per *site*, most of dx.ts passes. per *file*, dx.ts is rejected, because a file is explained only if every site is, and a dozen unexplained sites out of several hundred is a conjunction that fails. that is the arithmetic behind the claim: a few percent of unexplained sites, which is what any real file written without the codebook in hand will have, makes rejection of the *file* near-certain, so "almost all real programs are rejected" follows from "a few percent of real sites are," and it is consistent with zero friction under structure editing (3.3) because those few percent are caught one site at a time, at the site, with the reason. the claim is checkable; it just has to be checked per site and read per program.
+
+**what is still missing to make this a computation instead of a hand trace,** in the order it bites:
+
+1. the admission inequality run on the corpus, so verdicts are computed rather than read off counts (section 10, first two obligations).
+2. a declared naming grammar and a seed vocabulary for the project (4.5; `CONTEXT.md` is the shape).
+3. the comment explainers wired: comment references as resolvable facts, restatement and paraphrase over prose (3.5, `docs-coherence-concept-registry.md`).
+4. nothing else. the type layer already exists for typescript, and the value rung being empty is a true statement about the specimen, not a gap in the trace.
