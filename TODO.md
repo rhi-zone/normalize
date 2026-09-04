@@ -94,7 +94,10 @@ layouts (e.g. `normalize-cli-parser`'s 3-subdir/no-`src` shape vs. the common
     `shapes` (code), `layout` (directories), plus `--facts` for JSONL observations from
     anywhere. `normalize-mdl-ast` and `normalize-mdl-fs` were deleted (one consumer each,
     per the crate bar); their ranking examples are superseded by the report.
-  - follow-up: CLAUDE.md's "published as 48 crates" count and any crates.io listing for the
+  - follow-up: CLAUDE.md's publishing paragraph carries three hand-maintained specifics (a crate
+    count, the `publish = false` list, "all at v0.3.2"); replace with wording that points at
+    the root `Cargo.toml` members/version and `docs/crates.md` (drafted in session; the
+    CLAUDE.md edit itself needs the user). separately, any crates.io listing for the
     three old `normalize-mdl-*` names need re-checking (renamed / removed here; the
     new name has not been published).
   - missing: a control-flow-shape source on top of `normalize-cfg` (canonical shape hash
