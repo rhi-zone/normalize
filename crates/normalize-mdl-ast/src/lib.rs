@@ -20,11 +20,15 @@
 
 pub mod bottom_up;
 pub mod extract;
+#[cfg(feature = "cli")]
+pub mod service;
 pub mod top_down;
+pub mod variation;
 
 pub use bottom_up::{DuplicateGroup, find_duplicate_shapes};
 pub use extract::{Location, ParsedFile, parse_directory, parse_file};
 pub use top_down::{PositionalAnomaly, find_positional_anomalies};
+pub use variation::{VariationGroup, variation};
 
 #[cfg(test)]
 mod tests {
@@ -90,6 +94,39 @@ mod tests {
         // Ranked descending by residual: the top entry should be at least as
         // surprising as the bottom one.
         assert!(anomalies.first().unwrap().residual() >= anomalies.last().unwrap().residual());
+    }
+
+    #[test]
+    fn variation_groups_operator_tokens_by_position() {
+        let dir = tempdir();
+        write_rust_file(
+            dir.path(),
+            "a.ts",
+            r#"
+            const a = p ?? "d";
+            const b = q ?? "d";
+            const c = r ?? "d";
+            const d = s || "d";
+            "#,
+        );
+        let files: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .filter_map(|e| parse_file(&e.unwrap().path()))
+            .collect();
+        assert!(!files.is_empty(), "expected the ts file to parse");
+
+        let groups = variation(&files);
+        let operators = groups
+            .iter()
+            .find(|g| g.context.1 == "binary_expression" && g.context.2 == "operator")
+            .expect("expected a binary_expression.operator group");
+        assert_eq!(operators.total, 4);
+        assert_eq!(operators.values[0].symbol, "??");
+        assert_eq!(operators.values[0].count, 3);
+        assert_eq!(operators.values[1].symbol, "||");
+        assert_eq!(operators.values[1].count, 1);
+        assert_eq!(operators.values[1].sites.len(), 1);
+        assert!((operators.values[1].bits - 2.0).abs() < 1e-12);
     }
 
     fn tempdir() -> tempfile::TempDir {

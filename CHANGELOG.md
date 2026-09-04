@@ -8,6 +8,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`normalize variation [path] [--top N] [--sites N] [--by total|average]`** — for every position in the
+  syntax tree (`grammar`, parent kind, field name), counts which node kinds and tokens
+  appear there across a file or directory and reports each position's distribution with
+  the sites of every minority form, costed at `-log2` of its share. Groups are ordered by
+  minority bits. No threshold anywhere; `--top` and `--sites` only cut the display. Backed
+  by `normalize_mdl_core::report` (a general per-group report over `(context, symbol)`
+  observations) and `normalize_mdl_ast::variation` (observes named and anonymous nodes,
+  with tree-sitter field names in the context). See
+  `docs/design/strict-validation-and-context-surfacing.md`.
+
 - **`normalize sessions blame`** — traces a file's line provenance through AI/coding
   sessions, not just commits. An analog of `git blame` that goes one hop further: for
   each blamed commit, it attempts to identify which session's `Edit`/`Write` tool call

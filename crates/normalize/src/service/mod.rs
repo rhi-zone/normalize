@@ -75,6 +75,7 @@ pub struct NormalizeService {
     similarity: normalize_code_similarity::SimilarityService,
     budget: normalize_budget::service::BudgetService,
     cfg: normalize_cfg::service::CfgService,
+    variation: normalize_mdl_ast::service::VariationService,
     kg: normalize_knowledge_graph::service::KgCliService,
     ratchet: normalize_ratchet::service::RatchetService,
     rules: normalize_rules::RulesService,
@@ -140,6 +141,7 @@ impl NormalizeService {
             similarity: normalize_code_similarity::SimilarityService::new(&pretty),
             budget: normalize_budget::service::BudgetService::new(),
             cfg: normalize_cfg::service::CfgService::new(),
+            variation: normalize_mdl_ast::service::VariationService::new(),
             kg: normalize_knowledge_graph::service::KgCliService::new(),
             ratchet: normalize_ratchet::service::RatchetService::new(),
             rules: normalize_rules::RulesService::new(&pretty),
@@ -1308,6 +1310,32 @@ impl NormalizeService {
         #[param(help = "Output format: mermaid (default)")] format: Option<String>,
     ) -> Result<normalize_cfg::service::CfgReport, String> {
         self.cfg.cfg(path, function, format)
+    }
+
+    /// For every position in the syntax tree, count which forms appear there and list the minority ones.
+    ///
+    /// Examples:
+    ///   normalize variation                 # the current directory, top 20 groups
+    ///   normalize variation src/ --top 0    # every group
+    ///   normalize variation src/lib.rs --sites 0
+    #[server(group = "analysis")]
+    #[cli(display_with = "display_output")]
+    pub fn variation(
+        &self,
+        #[param(
+            positional,
+            help = "File or directory to count (default: current directory)"
+        )]
+        path: Option<String>,
+        #[param(help = "How many groups to show (default: 20; 0 = all)")] top: Option<usize>,
+        #[param(help = "How many sites to list per minority form (default: 5; 0 = all)")]
+        sites: Option<usize>,
+        #[param(
+            help = "Group order: total (minority bits summed, default) or average (bits per minority site)"
+        )]
+        by: Option<String>,
+    ) -> Result<normalize_mdl_ast::service::VariationReport, String> {
+        self.variation.variation(path, top, sites, by)
     }
 
     /// Prevent metric regressions. Records a baseline and fails CI if metrics get worse.

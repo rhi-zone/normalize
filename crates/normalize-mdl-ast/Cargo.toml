@@ -4,13 +4,21 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "MDL-style AST encoders on normalize-mdl-core: bottom-up subtree-shape dedup detection and top-down positional/convention-violation detection"
+description = "MDL-style AST encoders on normalize-mdl-core: per-position variation report, bottom-up subtree-shape dedup detection, and top-down positional/convention-violation detection"
+
+[features]
+default = ["cli"]
+cli = ["dep:server-less"]
 
 [dependencies]
 normalize-mdl-core = { path = "../normalize-mdl-core", version = "0.3.2" }
 normalize-languages = { path = "../normalize-languages", version = "0.3.2" }
+normalize-output = { path = "../normalize-output", version = "0.3.2" }
 tree-sitter = "0.26"
 ignore = { workspace = true }
+serde = { workspace = true }
+schemars = "1"
+server-less = { version = "0.7", default-features = false, features = ["cli", "jsonschema", "config"], optional = true }
 
 [dev-dependencies]
 tempfile = "3"

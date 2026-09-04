@@ -34,6 +34,9 @@
 use std::collections::HashMap;
 use std::hash::Hash;
 
+pub mod report;
+pub use report::{GroupReport, ValueReport, report};
+
 /// A corpus-derived frequency model over `(context, symbol)` observations.
 ///
 /// Uses Laplace (add-one) smoothing, so a symbol that never occurred in a
