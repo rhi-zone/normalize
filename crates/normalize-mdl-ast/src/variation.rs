@@ -1,19 +1,12 @@
-//! Variation report over a parsed corpus: every position in the tree is a
-//! group, every node kind (or literal token) that appears there is a value.
+//! Variation report over a parsed corpus.
 //!
-//! The group is `(grammar, parent kind, field name)`. Unlike
-//! [`crate::top_down`], this also observes anonymous tokens that sit in a
-//! named field (operators, labelled keywords), so
-//! operator and keyword tokens are observed too: `??` versus `||` under a
-//! variable initializer, `function` versus `const` after `export`, braces
-//! versus a bare statement as an `if` body. Those tokens are where much of
-//! the real form-choice variation lives, and they only make sense as values
-//! once the field name is part of the group (an `operator` field is a
-//! different place from a `left` field under the same parent).
-//!
-//! The output is [`normalize_mdl_core::report`] applied to those
-//! observations: per group, the distribution of values with the sites of
-//! each minority value, ordered by minority bits. No threshold.
+//! The counting is [`normalize_mdl_core::report`]: group observations, tally
+//! the values within each group, cost each at `-log2` of its share, list the
+//! minority sites. What a "group" is comes from a [`Grouping`], and there is
+//! no privileged one: each grouping is one way of turning a parsed file
+//! into `(key, value)` observations, it sees some things and erases others,
+//! and the report is run per grouping and labelled with its name. Add a
+//! grouping by implementing the trait; [`all`] lists the shipped ones.
 
 use std::path::Path;
 
@@ -22,57 +15,207 @@ use tree_sitter::Node;
 
 use crate::extract::{Location, ParsedFile};
 
-/// `(grammar, parent_kind, field_name)`. `field_name` is `""` when the
-/// child sits in no named field.
-pub type Context = (&'static str, &'static str, &'static str);
+/// A group key. The first element is always the grammar name so groups
+/// never mix languages; the rest is up to the grouping.
+pub type Key = Vec<String>;
 
-/// A group in the variation report, keyed by position, valued by node kind
-/// (or, for anonymous nodes, the literal token text).
-pub type VariationGroup = GroupReport<Context, &'static str, Location>;
+/// One observation: which value appeared under which key, and where.
+pub type Obs = Observation<Key, String, Location>;
 
-/// Collect one observation per node (named or not) below the root of each
-/// file, then group and cost them.
-pub fn variation(files: &[ParsedFile]) -> Vec<VariationGroup> {
-    let mut observations: Vec<Observation<Context, &'static str, Location>> = Vec::new();
+/// A group in the variation report.
+pub type VariationGroup = GroupReport<Key, String, Location>;
+
+/// One way of turning a parsed file into observations.
+pub trait Grouping {
+    /// Short name used to label the report and to select it on the cli.
+    fn name(&self) -> &'static str;
+    /// One line on what the key and the value are.
+    fn describe(&self) -> &'static str;
+    /// Append every observation this grouping makes for `file`.
+    fn observe(&self, file: &ParsedFile, out: &mut Vec<Obs>);
+}
+
+/// Every grouping shipped with this crate, in display order.
+pub fn all() -> Vec<Box<dyn Grouping>> {
+    vec![
+        Box::new(Position),
+        Box::new(Tokens { window: 2 }),
+        Box::new(Names),
+    ]
+}
+
+/// Look a shipped grouping up by name.
+pub fn by_name(name: &str) -> Option<Box<dyn Grouping>> {
+    all().into_iter().find(|g| g.name() == name)
+}
+
+/// Run one grouping over `files` and report it.
+pub fn variation(grouping: &dyn Grouping, files: &[ParsedFile]) -> Vec<VariationGroup> {
+    let mut observations: Vec<Obs> = Vec::new();
     for file in files {
-        collect_into(
-            file.tree.root_node(),
-            &file.path,
-            file.grammar,
-            &mut observations,
-        );
+        grouping.observe(file, &mut observations);
     }
     normalize_mdl_core::report(&observations)
 }
 
-fn collect_into(
-    node: Node,
-    path: &Path,
-    grammar: &'static str,
-    out: &mut Vec<Observation<Context, &'static str, Location>>,
-) {
+// ---------------------------------------------------------------------------
+// position: (grammar, parent kind, field name) -> node kind
+// ---------------------------------------------------------------------------
+
+/// Key: the parent node's kind and the field the child sits in. Value: the
+/// child's kind (or, for an anonymous token in a named field, the token
+/// itself). Sees form choices the grammar exposes as a labelled slot:
+/// `??` versus `||` under `binary_expression.operator`, a block versus a
+/// bare statement as an `if` body. Blind to anything the grammar factors as
+/// two unrelated kinds, and the factoring is the grammar's, not the
+/// language's.
+///
+/// An anonymous token outside any named field (brackets, commas,
+/// semicolons) is required by the grammar, not chosen, and is not a value.
+pub struct Position;
+
+impl Grouping for Position {
+    fn name(&self) -> &'static str {
+        "position"
+    }
+    fn describe(&self) -> &'static str {
+        "key: parent kind and field; value: node kind or labelled token"
+    }
+    fn observe(&self, file: &ParsedFile, out: &mut Vec<Obs>) {
+        fn walk(node: Node, path: &Path, grammar: &str, out: &mut Vec<Obs>) {
+            let mut cursor = node.walk();
+            if cursor.goto_first_child() {
+                loop {
+                    let child = cursor.node();
+                    let field = cursor.field_name().unwrap_or("");
+                    if child.is_named() || !field.is_empty() {
+                        out.push(Observation::new(
+                            Location::from_node(path, &child),
+                            vec![
+                                grammar.to_string(),
+                                node.kind().to_string(),
+                                field.to_string(),
+                            ],
+                            child.kind().to_string(),
+                        ));
+                    }
+                    if child.child_count() > 0 {
+                        walk(child, path, grammar, out);
+                    }
+                    if !cursor.goto_next_sibling() {
+                        break;
+                    }
+                }
+            }
+        }
+        walk(file.tree.root_node(), &file.path, file.grammar, out);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// tokens: (grammar, previous `window` leaf kinds) -> next leaf kind
+// ---------------------------------------------------------------------------
+
+/// Key: the kinds of the previous `window` leaf tokens in source order.
+/// Value: the next leaf's kind. Uses no parent or field, so it does not
+/// depend on how the grammar factors nonterminals; it sees what follows
+/// what. Sees `function` versus `const` after `export`, `{` versus a
+/// statement after `if (...)`. Blind to anything not visible in a short
+/// window.
+pub struct Tokens {
+    pub window: usize,
+}
+
+impl Grouping for Tokens {
+    fn name(&self) -> &'static str {
+        "tokens"
+    }
+    fn describe(&self) -> &'static str {
+        "key: the previous two leaf tokens; value: the next leaf token"
+    }
+    fn observe(&self, file: &ParsedFile, out: &mut Vec<Obs>) {
+        let mut leaves: Vec<Node> = Vec::new();
+        collect_leaves(file.tree.root_node(), &mut leaves);
+        for (i, leaf) in leaves.iter().enumerate() {
+            let mut key = Vec::with_capacity(self.window + 1);
+            key.push(file.grammar.to_string());
+            for prev in &leaves[i.saturating_sub(self.window)..i] {
+                key.push(prev.kind().to_string());
+            }
+            while key.len() < self.window + 1 {
+                key.insert(1, "<start>".to_string());
+            }
+            out.push(Observation::new(
+                Location::from_node(&file.path, leaf),
+                key,
+                leaf.kind().to_string(),
+            ));
+        }
+    }
+}
+
+fn collect_leaves<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>) {
+    if node.child_count() == 0 {
+        out.push(node);
+        return;
+    }
     let mut cursor = node.walk();
     if cursor.goto_first_child() {
         loop {
-            let child = cursor.node();
-            let field = cursor.field_name().unwrap_or("");
-            // An anonymous token outside any named field (brackets, commas,
-            // semicolons) is required by the grammar, not chosen; it is not a
-            // value. An anonymous token *in* a field (an `operator`, a
-            // keyword the grammar labels) is a choice and is counted.
-            if child.is_named() || !field.is_empty() {
-                out.push(Observation::new(
-                    Location::from_node(path, &child),
-                    (grammar, node.kind(), field),
-                    child.kind(),
-                ));
-            }
-            if child.child_count() > 0 {
-                collect_into(child, path, grammar, out);
-            }
+            collect_leaves(cursor.node(), out);
             if !cursor.goto_next_sibling() {
                 break;
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// names: (grammar, parent kind, field name) -> identifier text
+// ---------------------------------------------------------------------------
+
+/// Key: the parent kind and field, as for [`Position`]. Value: the text of
+/// an identifier-like leaf (any leaf whose kind ends in `identifier`). This
+/// is names as values: which names appear in which slot, so a name that
+/// no other site in that slot uses shows up as a minority of one. Blind to
+/// everything that is not a name.
+pub struct Names;
+
+impl Grouping for Names {
+    fn name(&self) -> &'static str {
+        "names"
+    }
+    fn describe(&self) -> &'static str {
+        "key: parent kind and field; value: identifier text"
+    }
+    fn observe(&self, file: &ParsedFile, out: &mut Vec<Obs>) {
+        fn walk(node: Node, file: &ParsedFile, out: &mut Vec<Obs>) {
+            let mut cursor = node.walk();
+            if cursor.goto_first_child() {
+                loop {
+                    let child = cursor.node();
+                    if child.child_count() == 0 && child.kind().ends_with("identifier") {
+                        if let Ok(text) = child.utf8_text(file.source.as_bytes()) {
+                            let field = cursor.field_name().unwrap_or("");
+                            out.push(Observation::new(
+                                Location::from_node(&file.path, &child),
+                                vec![
+                                    file.grammar.to_string(),
+                                    node.kind().to_string(),
+                                    field.to_string(),
+                                ],
+                                text.to_string(),
+                            ));
+                        }
+                    } else if child.child_count() > 0 {
+                        walk(child, file, out);
+                    }
+                    if !cursor.goto_next_sibling() {
+                        break;
+                    }
+                }
+            }
+        }
+        walk(file.tree.root_node(), file, out);
     }
 }

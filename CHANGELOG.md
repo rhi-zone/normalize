@@ -8,14 +8,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **`normalize variation [path] [--top N] [--sites N] [--by total|average]`** — for every position in the
-  syntax tree (`grammar`, parent kind, field name), counts which node kinds and tokens
-  appear there across a file or directory and reports each position's distribution with
-  the sites of every minority form, costed at `-log2` of its share. Groups are ordered by
-  minority bits. No threshold anywhere; `--top` and `--sites` only cut the display. Backed
-  by `normalize_mdl_core::report` (a general per-group report over `(context, symbol)`
-  observations) and `normalize_mdl_ast::variation` (observes named and anonymous nodes,
-  with tree-sitter field names in the context). See
+- **`normalize variation [path] [--top N] [--sites N] [--by total|average] [--group NAME]`** —
+  counts, under several groupings, which forms appear in each group across a file or
+  directory, and reports every group's distribution with the sites of each minority form,
+  costed at `-log2` of its share. Three groupings ship (`position`: parent kind and field
+  to node kind or labelled token; `tokens`: the previous two leaf tokens to the next;
+  `names`: parent kind and field to identifier text); none is privileged, all run by
+  default, each section is labelled, and a new one is an `impl Grouping`. No threshold
+  anywhere; the flags only change the display. Backed by `normalize_mdl_core::report` (a
+  general per-group report over `(context, symbol)` observations). See
   `docs/design/strict-validation-and-context-surfacing.md`.
 
 - **`normalize sessions blame`** — traces a file's line provenance through AI/coding

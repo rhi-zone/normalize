@@ -88,14 +88,14 @@ layouts (e.g. `normalize-cli-parser`'s 3-subdir/no-`src` shape vs. the common
     lsp/http/mcp, the daemon, `normalize init`. surfacing today: look up existing names by
     first token and by signature in the index.
   - built (2026-09-04): the per-group report (`normalize_mdl_core::report`) and the
-    `normalize variation` command over it (`normalize_mdl_ast::variation` + `service`);
-    it observes named and anonymous nodes with field names in the context, so operator
-    and keyword form choices are groups. the older `bottom_up`/`top_down` examples still
-    exist as rankings.
-  - missing: identifier text as a stream (names are not values yet; the naming layer in
-    §3 of the design doc); a control-flow-shape stream on top of `normalize-cfg`;
-    exposing `type_refs` to rules; the operation-matching for raw edits; a checker beyond
-    types (per language, research-grade).
+    `normalize variation` command over it. groupings are plural and pluggable
+    (`normalize_mdl_ast::Grouping`): `position` (parent kind + field to node kind or
+    labelled token), `tokens` (previous two leaf tokens to the next), `names` (parent kind
+    + field to identifier text). all run by default, sections labelled, `--group` picks
+    one. the older `bottom_up`/`top_down` examples still exist as rankings.
+  - missing: a control-flow-shape grouping on top of `normalize-cfg` (canonical shape
+    hash per function or statement); exposing `type_refs` to rules; the operation-matching
+    for raw edits; a checker beyond types (per language, research-grade).
   - install path: `cargo install normalize` or `install.sh`, `normalize init`, findings on
     the first run with nothing configured.
   - measurements (fractal form-choice counts, the dx.ts trace) are in

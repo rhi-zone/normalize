@@ -8,10 +8,9 @@ use serde::{Deserialize, Serialize};
 use server_less::cli;
 
 use crate::extract::{parse_directory, parse_file};
-use crate::variation::variation;
+use crate::variation::{self, Grouping};
 
-/// One value within a group: a node kind or literal token, how often it
-/// appears in this position, and where.
+/// One value within a group, how often it appears there, and where.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct VariationValue {
     pub value: String,
@@ -22,12 +21,13 @@ pub struct VariationValue {
     pub sites: Vec<String>,
 }
 
-/// One position in the tree and every value observed there.
+/// One group and every value observed in it.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct VariationGroupOut {
-    pub grammar: String,
-    pub parent: String,
-    pub field: String,
+    /// Which grouping produced this group.
+    pub grouping: String,
+    /// The group key; the first element is the grammar.
+    pub key: Vec<String>,
     pub total: u64,
     pub forms: usize,
     /// Bits spent by every value other than the most common one.
@@ -36,47 +36,57 @@ pub struct VariationGroupOut {
     pub values: Vec<VariationValue>,
 }
 
+/// One grouping's section of the report.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct VariationSection {
+    pub grouping: String,
+    pub describe: String,
+    /// Number of groups this grouping produced (before the `--top` cutoff).
+    pub group_count: usize,
+    pub groups: Vec<VariationGroupOut>,
+}
+
 /// Result of `normalize variation`.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct VariationReport {
     pub root: String,
     pub files: usize,
-    /// Number of groups in the full report (before the `--top` cutoff).
-    pub group_count: usize,
-    pub groups: Vec<VariationGroupOut>,
+    pub sections: Vec<VariationSection>,
 }
 
 impl OutputFormatter for VariationReport {
     fn format_text(&self) -> String {
         use std::fmt::Write;
         let mut s = String::new();
-        let _ = writeln!(
-            s,
-            "{} files, {} groups (showing {})",
-            self.files,
-            self.group_count,
-            self.groups.len()
-        );
-        for g in &self.groups {
-            let place = if g.field.is_empty() {
-                g.parent.clone()
-            } else {
-                format!("{}.{}", g.parent, g.field)
-            };
+        let _ = writeln!(s, "{} files", self.files);
+        for section in &self.sections {
             let _ = writeln!(
                 s,
-                "\n{} {}  ({} sites, {} forms, {:.1} minority bits)",
-                g.grammar, place, g.total, g.forms, g.minority_bits
+                "\n== {}: {} ({} groups, showing {})",
+                section.grouping,
+                section.describe,
+                section.group_count,
+                section.groups.len()
             );
-            for (i, v) in g.values.iter().enumerate() {
+            for g in &section.groups {
                 let _ = writeln!(
                     s,
-                    "  {:>7}  {:>6.3}  {:>6.2}  {}",
-                    v.count, v.share, v.bits, v.value
+                    "\n{}  ({} sites, {} forms, {:.1} minority bits)",
+                    g.key.join(" "),
+                    g.total,
+                    g.forms,
+                    g.minority_bits
                 );
-                if i > 0 {
-                    for site in &v.sites {
-                        let _ = writeln!(s, "             {site}");
+                for (i, v) in g.values.iter().enumerate() {
+                    let _ = writeln!(
+                        s,
+                        "  {:>7}  {:>6.3}  {:>6.2}  {}",
+                        v.count, v.share, v.bits, v.value
+                    );
+                    if i > 0 {
+                        for site in &v.sites {
+                            let _ = writeln!(s, "             {site}");
+                        }
                     }
                 }
             }
@@ -106,16 +116,18 @@ impl Default for VariationService {
 
 #[cli(
     name = "variation",
-    description = "For every position in the syntax tree, count which forms appear there and list the minority ones.\nAlso known as: consistency, conventions, form choices, minority forms."
+    description = "Count which forms appear in each group of a corpus, under several groupings, and list the minority ones.\nAlso known as: consistency, conventions, form choices, minority forms."
 )]
 impl VariationService {
-    /// Count, per position in the tree, which node kinds and tokens appear
-    /// there across a file or directory, and report each position's
-    /// distribution with the sites of every minority form.
+    /// Count, under each grouping, which values appear in each group across
+    /// a file or directory, and report every group's distribution with the
+    /// sites of its minority values.
     ///
-    /// Positions are `(grammar, parent kind, field name)`. Groups are ordered
-    /// by the bits their minority forms cost, so the ones most worth reading
-    /// come first. `--top` and `--sites` only cut the display; nothing in
+    /// Groupings are different ways of reading the same corpus (by tree
+    /// position, by preceding tokens, by identifier text); none is
+    /// privileged, so all run by default and each section is labelled.
+    /// Groups are ordered by the bits their minority forms cost. `--top`,
+    /// `--sites`, `--by`, and `--group` only change the display; nothing in
     /// the counting has a threshold.
     #[cli(display_with = "display")]
     pub fn variation(
@@ -125,13 +137,17 @@ impl VariationService {
             help = "File or directory to count (default: current directory)"
         )]
         path: Option<String>,
-        #[param(help = "How many groups to show (default: 20; 0 = all)")] top: Option<usize>,
+        #[param(help = "How many groups to show per grouping (default: 20; 0 = all)")] top: Option<
+            usize,
+        >,
         #[param(help = "How many sites to list per minority form (default: 5; 0 = all)")]
         sites: Option<usize>,
         #[param(
             help = "Group order: total (minority bits summed, default) or average (bits per minority site)"
         )]
         by: Option<String>,
+        #[param(help = "Run one grouping only: position, tokens, or names (default: all)")]
+        group: Option<String>,
     ) -> Result<VariationReport, String> {
         let root = path.unwrap_or_else(|| ".".to_string());
         let root_path = Path::new(&root);
@@ -144,69 +160,88 @@ impl VariationService {
             return Err(format!("no parseable files under {root}"));
         }
 
-        let mut groups = variation(&files);
-        match by.as_deref().unwrap_or("total") {
-            "total" => {}
-            "average" => groups.sort_by(|a, b| {
-                b.average_minority_bits()
-                    .total_cmp(&a.average_minority_bits())
-                    .then_with(|| a.context.cmp(&b.context))
-            }),
-            other => {
-                return Err(format!(
-                    "unknown --by value '{other}': expected total or average"
-                ));
-            }
+        let groupings: Vec<Box<dyn Grouping>> = match group.as_deref() {
+            None => variation::all(),
+            Some(name) => vec![variation::by_name(name).ok_or_else(|| {
+                let known: Vec<_> = variation::all().iter().map(|g| g.name()).collect();
+                format!(
+                    "unknown grouping '{name}': expected one of {}",
+                    known.join(", ")
+                )
+            })?],
+        };
+        let by = by.unwrap_or_else(|| "total".to_string());
+        if by != "total" && by != "average" {
+            return Err(format!(
+                "unknown --by value '{by}': expected total or average"
+            ));
         }
-        let group_count = groups.len();
         let top = top.unwrap_or(20);
         let sites_limit = sites.unwrap_or(5);
 
-        let shown = groups
-            .into_iter()
-            .take(if top == 0 { usize::MAX } else { top })
-            .map(|g| VariationGroupOut {
-                grammar: g.context.0.to_string(),
-                parent: g.context.1.to_string(),
-                field: g.context.2.to_string(),
-                total: g.total,
-                forms: g.form_count(),
-                minority_bits: g.minority_bits(),
-                values: g
-                    .values
-                    .iter()
-                    .map(|v| VariationValue {
-                        value: v.symbol.to_string(),
-                        count: v.count,
-                        share: v.share,
-                        bits: v.bits,
-                        sites: v
-                            .sites
+        let sections = groupings
+            .iter()
+            .map(|grouping| {
+                let mut groups = variation::variation(grouping.as_ref(), &files);
+                if by == "average" {
+                    groups.sort_by(|a, b| {
+                        b.average_minority_bits()
+                            .total_cmp(&a.average_minority_bits())
+                            .then_with(|| a.context.cmp(&b.context))
+                    });
+                }
+                let group_count = groups.len();
+                let shown = groups
+                    .into_iter()
+                    .take(if top == 0 { usize::MAX } else { top })
+                    .map(|g| VariationGroupOut {
+                        grouping: grouping.name().to_string(),
+                        key: g.context.clone(),
+                        total: g.total,
+                        forms: g.form_count(),
+                        minority_bits: g.minority_bits(),
+                        values: g
+                            .values
                             .iter()
-                            .take(if sites_limit == 0 {
-                                usize::MAX
-                            } else {
-                                sites_limit
-                            })
-                            .map(|l| {
-                                format!(
-                                    "{}:{}:{}",
-                                    l.path.display(),
-                                    l.start_line + 1,
-                                    l.start_col + 1
-                                )
+                            .map(|v| VariationValue {
+                                value: v.symbol.clone(),
+                                count: v.count,
+                                share: v.share,
+                                bits: v.bits,
+                                sites: v
+                                    .sites
+                                    .iter()
+                                    .take(if sites_limit == 0 {
+                                        usize::MAX
+                                    } else {
+                                        sites_limit
+                                    })
+                                    .map(|l| {
+                                        format!(
+                                            "{}:{}:{}",
+                                            l.path.display(),
+                                            l.start_line + 1,
+                                            l.start_col + 1
+                                        )
+                                    })
+                                    .collect(),
                             })
                             .collect(),
                     })
-                    .collect(),
+                    .collect();
+                VariationSection {
+                    grouping: grouping.name().to_string(),
+                    describe: grouping.describe().to_string(),
+                    group_count,
+                    groups: shown,
+                }
             })
             .collect();
 
         Ok(VariationReport {
             root,
             files: files.len(),
-            group_count,
-            groups: shown,
+            sections,
         })
     }
 }

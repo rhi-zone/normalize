@@ -1334,8 +1334,10 @@ impl NormalizeService {
             help = "Group order: total (minority bits summed, default) or average (bits per minority site)"
         )]
         by: Option<String>,
+        #[param(help = "Run one grouping only: position, tokens, or names (default: all)")]
+        group: Option<String>,
     ) -> Result<normalize_mdl_ast::service::VariationReport, String> {
-        self.variation.variation(path, top, sites, by)
+        self.variation.variation(path, top, sites, by, group)
     }
 
     /// Prevent metric regressions. Records a baseline and fails CI if metrics get worse.

@@ -28,7 +28,7 @@ pub mod variation;
 pub use bottom_up::{DuplicateGroup, find_duplicate_shapes};
 pub use extract::{Location, ParsedFile, parse_directory, parse_file};
 pub use top_down::{PositionalAnomaly, find_positional_anomalies};
-pub use variation::{VariationGroup, variation};
+pub use variation::{Grouping, Key, Names, Obs, Position, Tokens, VariationGroup, variation};
 
 #[cfg(test)]
 mod tests {
@@ -115,10 +115,10 @@ mod tests {
             .collect();
         assert!(!files.is_empty(), "expected the ts file to parse");
 
-        let groups = variation(&files);
+        let groups = variation(&Position, &files);
         let operators = groups
             .iter()
-            .find(|g| g.context.1 == "binary_expression" && g.context.2 == "operator")
+            .find(|g| g.context[1] == "binary_expression" && g.context[2] == "operator")
             .expect("expected a binary_expression.operator group");
         assert_eq!(operators.total, 4);
         assert_eq!(operators.values[0].symbol, "??");
@@ -127,6 +127,23 @@ mod tests {
         assert_eq!(operators.values[1].count, 1);
         assert_eq!(operators.values[1].sites.len(), 1);
         assert!((operators.values[1].bits - 2.0).abs() < 1e-12);
+
+        // the same corpus under the other groupings: tokens sees the operator
+        // after an identifier, names sees each declared name once
+        let tokens = variation(&Tokens { window: 2 }, &files);
+        let after_ident = tokens
+            .iter()
+            .find(|g| g.context[2] == "identifier" && g.values.iter().any(|v| v.symbol == "??"))
+            .expect("expected a token group with ?? after an identifier");
+        assert!(after_ident.values.iter().any(|v| v.symbol == "||"));
+
+        let names = variation(&Names, &files);
+        let declared = names
+            .iter()
+            .find(|g| g.context[1] == "variable_declarator" && g.context[2] == "name")
+            .expect("expected a variable_declarator.name group");
+        assert_eq!(declared.total, 4);
+        assert_eq!(declared.form_count(), 4);
     }
 
     fn tempdir() -> tempfile::TempDir {
