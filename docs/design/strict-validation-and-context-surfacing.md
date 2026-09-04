@@ -375,6 +375,30 @@ everything the comment layer renders (3.5) follows from these: purposes from the
 
 **why this stays inside the ban.** each of the three operations is an exact computation with a certificate: an inequality on a declared encoding, a meet over facts, a postcondition in a decidable fragment. nothing proposes-and-is-trusted; the discovery lane (an llm, a ranking) can still suggest candidates, but the population pass does not need it and accepts nothing on its say-so.
 
+### 3.7 same logic, different shape
+
+the code-level form of the paraphrase question: how does anything here tell that two bodies compute the same thing when they look nothing alike? the answer has three levels, each with an exact reach, and the primary one does not look at bodies at all. a running example, three bodies for "does `xs` contain a zero":
+
+```
+A:  for x in xs { if x == 0 { return true } }  false
+B:  xs.iter().any(|x| *x == 0)
+C:  !xs.iter().all(|x| *x != 0)
+```
+
+| level | what it compares | reach on the example | reach in general |
+|---|---|---|---|
+| structural canonicalizers (3.1: shape hash, skeleton) | tree shape up to leaf text | A, B, C are three different shapes. **miss** | same shape up to renaming and literals. linear, exact, small |
+| rewrite canonicalizer (3.1, `egg`-style) | the term after admitted rewrite rules | B ↔ C needs two admitted rules, `!all(p) = any(!p)` and `!(x ≠ 0) = (x = 0)`. A ↔ B needs a loop-idiom rule, `for … if p(x) { return true } … false = any(p)`, the kind of rule clippy's `manual_find` encodes. with those three admitted, all reach `any(xs, λx. x = 0)`; without the idiom rule, A stays separate | **exactly the equational theory the admitted rules generate**, under the saturation budget (section 10). the same shape as `L`: bounded by what has been admitted, grows by admission (8.3), never guesses past its rules |
+| **contract equivalence** (1.2, 2.1, 8.2) | the declared contracts, in `L` | if each declares `post: result ⇔ ∃x ∈ xs. x = 0`, the three are `L`-equivalent **at declaration**, and the second and third are refused before a body exists. shape never enters | `L`. this is the design's primary answer, and it is why the question is asked where it is decidable: at the declaration, over `L`-formulas, instead of at the body, where it is rice's theorem. it needs contracts to exist, which 3.6 provides where a rung does |
+| translation validation (a value-layer rung: smt over loop-free or bounded bodies; alive2 is the working proof this is practical at small scale) | the input/output relation of two bodies | B ≡ C discharges via the iterator combinators' contracts (`any` and `all` as quantifiers) in a decidable theory. A ≡ B needs a loop invariant, which a simple tool finds for this loop and nothing finds in general | exact for loop-free bodies over decidable theories and for loops with declared or structurally derived invariants (3.4). undecidable past that |
+| beyond all four | | | **undecidable** (rice), and permanently. a pair no admitted relation can connect is, to the codebook, two concepts: both explained, both with their own declared contracts, no false merge. the failure direction is safe; the cost is a missed deduplication, and it surfaces the moment someone declares a contract that entails the other's |
+
+three things this settles:
+
+- **there is no "more general" mechanism hiding here.** every level is "equivalent under a declared, decidable relation," and the relations grow by admission the way everything does. the source conversation's "run several encoders" is this table.
+- **the order matters more than the reach.** `provide` by contract (2.1) runs before a body is written, so under the tooling the duplicate never exists and no body-level comparison is needed. the body-level rows exist for code that arrived without the tooling (a legacy corpus, an untooled writer), and there they are exactly as good as the admitted rules and the available rung, no better.
+- **the loop-idiom rules are where the corpus's own regularities enter.** a rewrite rule like `manual_find → any` is a pattern the mdl encoders can find (a recurring shape that a shorter shape explains), so idiom rules are candidates from the corpus, admitted by the inequality like any pattern (3.6), and they are semantic-class candidates (a person ratifies) because an idiom rule asserts an equivalence, and a wrong one would merge two things that differ.
+
 ## 4. the naming layer: grammar, vocabulary with contracts, concept trie
 
 this is the deterministic answer to semantic duplication. the source conversation got as far as "grammar and closed vocabulary, composable primitives, human decides what is new." this section fills in the mechanism, and section 4.4 is the part that makes it deterministic rather than curated.
