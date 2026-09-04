@@ -76,12 +76,12 @@ layouts (e.g. `normalize-cli-parser`'s 3-subdir/no-`src` shape vs. the common
   context, so it doesn't account for the Laplace `+1` held-out probability mass. Fine for
   ranking; not a rigorous entropy estimator. A future pass could tighten this if the residual
   numbers need to be more than a ranking signal.
-- **Design pass landed (2026-09-04):** `docs/design/strict-validation-and-context-surfacing.md`
-  resolves "strict validation" and "context surfacing" as one codebook queried in two
-  directions (`explain(site)` / `provide(intent)`), moves bit costs out of the per-site gate
-  and into an exact admission inequality, and names the two missing canonicalizers (naming
-  with word contracts, rewrite-to-normal-form). Its section 9 maps design pieces to what
-  exists today; anything actionable from it gets its own TODO entry when picked up, not here.
+- **Design doc (2026-09-04):** `docs/design/strict-validation-and-context-surfacing.md`.
+  the mechanism is counting choices per place and reporting the distributions; validation
+  and surfacing are the same lookup in opposite directions; enforcement, contracts, naming,
+  and operations are optional layers on top. section 7 lists what exists and what's missing
+  (the per-place report, a cli, anonymous-token and identifier streams). anything picked up
+  from it gets its own TODO entry.
 - **No sanity-check against the study's 72x depth-4 shape-reuse baseline yet** (coordinator
   flagged this as worth doing once the bottom-up encoder is running against a big enough
   corpus — normalize's own workspace subset checked above is real but small; a full-corpus
