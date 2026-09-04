@@ -15,7 +15,7 @@ a heuristic is a rule that says "probably" and gives you nothing to check. `bits
 
 things that only *propose* (an llm, a ranking, a fuzzy match) are fine as long as nothing is accepted on their say-so.
 
-transformations are fine. any way of looking at the code is a lens: bytes, tokens, the tree, a control-flow graph, a map that sends a switch and a chain of `k === literal` tests to one dispatch table, anything. the only rule for a lens: it is declared, it is one among many, none is privileged, and it surfaces candidates. what is banned is using a lens to certify that two things are the same, or to rewrite code on its strength alone. where a lens's knowledge came from doesn't matter.
+preprocessing is fine. before counting, turn the code into whatever you want to count over: bytes, tokens, the tree, a control-flow graph, a map that sends a switch and a chain of `k === literal` tests to one dispatch table, anything. say which one you used; use several. what is banned is treating "same after preprocessing" as "the same thing," or rewriting code on that alone.
 
 ## 1. the mechanism
 
@@ -31,9 +31,9 @@ one pass, linear. no threshold anywhere; the numbers are the report.
 
 the model is a model. pick one (parent kind as the place is what exists), use it. where two models disagree about a borderline entry, leave it alone.
 
-the control-flow lens is the one that turns cross-shape choices into same-place counts: the place is "this control shape" (a three-way dispatch), the choices are the surface forms that produce it (switch, chain, nested ternary), and the report is their distribution. under the tree lens those were two unrelated numbers.
+counting over the control-flow graph is what turns cross-shape choices into same-place counts: the place is "this control shape" (a three-way dispatch), the choices are the surface forms that produce it (switch, chain, nested ternary), and the report is their distribution. under the tree lens those were two unrelated numbers.
 
-**what it cannot do.** it can show you two things that share a shape, or share content and position. whether they do the same job is yours, and often they don't: a switch and an if-chain are not the same thing. it never knows that two things mean the same, and it never fixes anything on the strength of a lens. two things that look different under every lens you use are invisible to it, and every lens has things it erases.
+**what it cannot do.** it can show you two things that share a shape, or share content and position. whether they do the same job is yours, and often they don't: a switch and an if-chain are not the same thing. it never knows that two things mean the same, and it never fixes anything on the strength of a count. two things that look different however you preprocess are invisible to it, and every preprocessing erases something.
 
 ## 2. the two problems are one thing at two times
 
@@ -69,7 +69,7 @@ anything you can parse into a tree of facts: code, config, filesystem layout, do
 
 ## 5. limits
 
-- **that two things mean the same** is never known. a lens can put them in one bucket; only a person or a checker can say they're the same, and a checker beyond types doesn't exist yet.
+- **that two things mean the same** is never known. preprocessing can put them in one bucket; only a person or a checker can say they're the same, and a checker beyond types doesn't exist yet.
 - **which of two equivalent forms is right** has no answer; consistency is the whole requirement.
 - **which form is right when they aren't equivalent** is the want; a person decides.
 - **what a spec means to say** can't be checked against anything; the spec is what it is. shrink what a person has to certify by forcing more; never zero.
