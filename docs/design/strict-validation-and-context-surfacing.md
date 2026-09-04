@@ -17,7 +17,7 @@ things that only *propose* (an llm, a ranking, a fuzzy match) are fine as long a
 
 ## 1. the mechanism
 
-input: facts of the form (place, choice), one per site. how the code gets turned into those facts is outside this design; bring your own. what counts as a place is decided there, not here.
+input: facts of the form (place, choice), one per site.
 
 count them. for each place, which choices were made and how often. a site's cost is `-log₂ p(choice | place)`, from the corpus itself. the corpus is its own spec; there is no outside ground truth.
 
