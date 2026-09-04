@@ -7,7 +7,7 @@ two problems, one mechanism underneath.
 
 hard rule: **no llms and no heuristics in the mechanism.** it has to be deterministic and still do better than guessing.
 
-the mechanism is about data, any data. code is the instance it was worked out on, and the code-specific parts are marked as such. what came before this doc: `docs/design/ast-compressibility-study.md` (the measurements), the `normalize-mdl-*` crates (the counting, built), and the decision-stream essay in `github-io/docs/decision-stream.md` (the word "codebook").
+the mechanism is about data, any data. code is the instance it was worked out on, and the code-specific parts are marked as such. what came before this doc: `docs/design/ast-compressibility-study.md` (the measurements), `normalize-surprisal` (the counting, built), and the decision-stream essay in `github-io/docs/decision-stream.md` (the word "codebook").
 
 ## 0. what "heuristic" means
 

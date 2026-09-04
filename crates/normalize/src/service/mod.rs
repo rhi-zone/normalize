@@ -75,7 +75,6 @@ pub struct NormalizeService {
     similarity: normalize_code_similarity::SimilarityService,
     budget: normalize_budget::service::BudgetService,
     cfg: normalize_cfg::service::CfgService,
-    variation: normalize_mdl_ast::service::VariationService,
     kg: normalize_knowledge_graph::service::KgCliService,
     ratchet: normalize_ratchet::service::RatchetService,
     rules: normalize_rules::RulesService,
@@ -141,7 +140,6 @@ impl NormalizeService {
             similarity: normalize_code_similarity::SimilarityService::new(&pretty),
             budget: normalize_budget::service::BudgetService::new(),
             cfg: normalize_cfg::service::CfgService::new(),
-            variation: normalize_mdl_ast::service::VariationService::new(),
             kg: normalize_knowledge_graph::service::KgCliService::new(),
             ratchet: normalize_ratchet::service::RatchetService::new(),
             rules: normalize_rules::RulesService::new(&pretty),
@@ -1312,32 +1310,50 @@ impl NormalizeService {
         self.cfg.cfg(path, function, format)
     }
 
-    /// For every position in the syntax tree, count which forms appear there and list the minority ones.
+    /// Count which values appear in each group of some data and list the minority ones.
+    ///
+    /// The counting takes (key, value, site) observations from anywhere: --facts reads
+    /// them as JSONL; otherwise the bundled sources (position, tokens, names, shapes over
+    /// code; layout over directories) produce them from the path. All sources run by
+    /// default; none is privileged. The display flags only change what is shown.
     ///
     /// Examples:
-    ///   normalize variation                 # the current directory, top 20 groups
-    ///   normalize variation src/ --top 0    # every group
-    ///   normalize variation src/lib.rs --sites 0
+    ///   normalize variation                          # current directory, every source
+    ///   normalize variation src/ --source tokens --by average
+    ///   normalize variation --facts observations.jsonl --top 0
     #[server(group = "analysis")]
     #[cli(display_with = "display_output")]
+    #[allow(clippy::too_many_arguments)]
     pub fn variation(
         &self,
         #[param(
             positional,
-            help = "File or directory to count (default: current directory)"
+            help = "File or directory to read (default: current directory)"
         )]
         path: Option<String>,
-        #[param(help = "How many groups to show (default: 20; 0 = all)")] top: Option<usize>,
-        #[param(help = "How many sites to list per minority form (default: 5; 0 = all)")]
-        sites: Option<usize>,
+        #[param(help = "Read (key, value, site) observations from this JSONL file instead")]
+        facts: Option<String>,
+        #[param(help = "Run one bundled source only: position, tokens, names, shapes, layout")]
+        source: Option<String>,
+        #[param(help = "Groups to show per section (default: 20; 0 = all)")] top: Option<usize>,
+        #[param(help = "Sites to list per minority value (default: 5; 0 = all)")] sites: Option<
+            usize,
+        >,
+        #[param(help = "Values to list per group (default: 20; 0 = all)")] forms: Option<usize>,
         #[param(
             help = "Group order: total (minority bits summed, default) or average (bits per minority site)"
         )]
         by: Option<String>,
-        #[param(help = "Run one grouping only: position, tokens, or names (default: all)")]
-        group: Option<String>,
-    ) -> Result<normalize_mdl_ast::service::VariationReport, String> {
-        self.variation.variation(path, top, sites, by, group)
+    ) -> Result<commands::variation::VariationReport, String> {
+        let root = PathBuf::from(path.unwrap_or_else(|| ".".to_string()));
+        let facts = facts.map(PathBuf::from);
+        let display = commands::variation::Display {
+            top: top.unwrap_or(20),
+            sites: sites.unwrap_or(5),
+            forms: forms.unwrap_or(20),
+            by: by.unwrap_or_else(|| "total".to_string()),
+        };
+        commands::variation::run(&root, facts.as_deref(), source.as_deref(), &display)
     }
 
     /// Prevent metric regressions. Records a baseline and fails CI if metrics get worse.

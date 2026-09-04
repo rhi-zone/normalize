@@ -28,18 +28,18 @@ identical-content commit (`7e37f0f3`, same message/timestamp/diff — byte-ident
 mtime+size heuristic was needed since there was nothing left to merge; branch/worktree
 deleted.
 
-## MDL-style compressibility encoders (2026-09-01)
+## Compressibility counting (2026-09-01; crates renamed/folded 2026-09-04, see below)
 
 Landed the "consistency = compressibility" mechanism as three new crates, grounded in the
 empirical findings of `docs/design/ast-compressibility-study.md`:
 
-- `normalize-mdl-core`: generic tree-encoding core. Doesn't know about ASTs or filesystems —
+- (history; renamed to `normalize-surprisal` on 2026-09-04) `normalize-mdl-core`: generic tree-encoding core. Doesn't know about ASTs or filesystems —
   given a corpus of `(context, symbol)` observations, builds a Laplace-smoothed
   frequency model (`Model<C, S>`) and scores per-node bits (`Model::bits`) and residual bits
   over the context's own expected cost (`Model::residual_bits` / `Cost::residual`). Two real
   dependents (below), satisfies the crate-extraction bar. Optional `rayon` feature
   (`build_model_parallel`) for parallel per-group model construction — off by default.
-- `normalize-mdl-ast`: bottom-up (`find_duplicate_shapes`) and top-down
+- (history; folded into `crates/normalize/src/commands/variation/` on 2026-09-04) `normalize-mdl-ast`: bottom-up (`find_duplicate_shapes`) and top-down
   (`find_positional_anomalies`) AST encoders on `normalize-mdl-core`, built directly on
   `normalize-languages`/`tree-sitter` (same pattern as `normalize-code-similarity` — no
   `normalize-facts` layer needed). Both filter to tree-sitter's *named* nodes only and
@@ -48,7 +48,7 @@ empirical findings of `docs/design/ast-compressibility-study.md`:
   context (order-1, per finding 2: parent conditioning alone captures 57% of structural
   entropy in the study corpus). Runnable via `cargo run -p normalize-mdl-ast --example
   scan_ast -- <path> [top-n]`.
-- `normalize-mdl-fs`: filesystem-tree encoder on the same core. Symbol = a directory's
+- (history; folded likewise) `normalize-mdl-fs`: filesystem-tree encoder on the same core. Symbol = a directory's
   generalized child-layout signature (dir/file-extension multiset, not filenames); context =
   parent directory's own signature + depth bucket. Runnable via `cargo run -p
   normalize-mdl-fs --example scan_fs -- <path> [top-n]`.
@@ -81,21 +81,25 @@ layouts (e.g. `normalize-cli-parser`'s 3-subdir/no-`src` shape vs. the common
   and surfacing are the same lookup in opposite directions; enforcement, contracts, naming,
   and operations are optional layers on top (the code instance). status for the code
   instance lives here, not in the doc:
-  - built: the counting (`normalize-mdl-core`, `-ast`, `-fs`; library and examples, no cli),
+  - built: the counting (`normalize-surprisal`, was `normalize-mdl-core`; the ast/fs producers are now command glue, see below),
     exact clone detection (`analyze duplicate-*`), 94 builtin rules (about one with a fix),
     `normalize-refactor` recipes with `.refactor.scm` for nineteen languages, `normalize-cfg`
     (blocks and typed edges per function) for sixty-four, `normalize-ratchet` (counts),
     lsp/http/mcp, the daemon, `normalize init`. surfacing today: look up existing names by
     first token and by signature in the index.
-  - built (2026-09-04): the per-group report (`normalize_mdl_core::report`) and the
-    `normalize variation` command over it. groupings are plural and pluggable
-    (`normalize_mdl_ast::Grouping`): `position` (parent kind + field to node kind or
-    labelled token), `tokens` (previous two leaf tokens to the next), `names` (parent kind
-    + field to identifier text). all run by default, sections labelled, `--group` picks
-    one. the older `bottom_up`/`top_down` examples still exist as rankings.
-  - missing: a control-flow-shape grouping on top of `normalize-cfg` (canonical shape
-    hash per function or statement); exposing `type_refs` to rules; the operation-matching
-    for raw edits; a checker beyond types (per language, research-grade).
+  - built (2026-09-04): the counting (`normalize_surprisal::report`, general; the crate
+    was `normalize-mdl-core`, renamed because it computes surprisal, not MDL) and the
+    `normalize variation` command. producers are plain functions in
+    `crates/normalize/src/commands/variation/`, not crates: `position`, `tokens`, `names`,
+    `shapes` (code), `layout` (directories), plus `--facts` for JSONL observations from
+    anywhere. `normalize-mdl-ast` and `normalize-mdl-fs` were deleted (one consumer each,
+    per the crate bar); their ranking examples are superseded by the report.
+  - follow-up: CLAUDE.md's "published as 48 crates" count and any crates.io listing for the
+    three old `normalize-mdl-*` names need re-checking (renamed / removed here; the
+    new name has not been published).
+  - missing: a control-flow-shape source on top of `normalize-cfg` (canonical shape hash
+    per function or statement); exposing `type_refs` to rules; the operation-matching for
+    raw edits; a checker beyond types (per language, research-grade).
   - install path: `cargo install normalize` or `install.sh`, `normalize init`, findings on
     the first run with nothing configured.
   - measurements (fractal form-choice counts, the dx.ts trace) are in

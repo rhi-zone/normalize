@@ -102,7 +102,7 @@ normalize-native-rules = { path = "../normalize-native-rules", version = "0.3.2"
 normalize-budget = { path = "../normalize-budget", version = "0.3.2", features = ["cli"] }
 normalize-ratchet = { path = "../normalize-ratchet", version = "0.3.2", features = ["cli"] }
 normalize-cfg = { path = "../normalize-cfg", version = "0.3.2", features = ["cli"] }
-normalize-mdl-ast = { path = "../normalize-mdl-ast", version = "0.3.2", features = ["cli"] }
+normalize-surprisal = { path = "../normalize-surprisal", version = "0.3.2" }
 normalize-rules = { path = "../normalize-rules", version = "0.3.2", features = ["cli"] }
 normalize-rules-config = { path = "../normalize-rules-config", version = "0.3.2" }
 normalize-context = { path = "../normalize-context", version = "0.3.2", features = ["cli"] }

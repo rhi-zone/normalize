@@ -8,16 +8,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **`normalize variation [path] [--top N] [--sites N] [--by total|average] [--group NAME]`** —
-  counts, under several groupings, which forms appear in each group across a file or
-  directory, and reports every group's distribution with the sites of each minority form,
-  costed at `-log2` of its share. Three groupings ship (`position`: parent kind and field
-  to node kind or labelled token; `tokens`: the previous two leaf tokens to the next;
-  `names`: parent kind and field to identifier text); none is privileged, all run by
-  default, each section is labelled, and a new one is an `impl Grouping`. No threshold
-  anywhere; the flags only change the display. Backed by `normalize_mdl_core::report` (a
-  general per-group report over `(context, symbol)` observations). See
+- **`normalize variation [path] [--source NAME] [--facts FILE] [--top N] [--sites N] [--forms N] [--by total|average]`** —
+  counts which values appear in each group of some data and reports every group's
+  distribution with the sites of each minority value, costed at `-log2` of its share. The
+  counting (`normalize_surprisal::report`) takes `(key, value, site)` observations from
+  anywhere: `--facts` reads them as JSONL, and five bundled sources produce them from a
+  path (`position`, `tokens`, `names`, `shapes` over source code; `layout` over
+  directories). None is privileged; all run by default, each section is labelled. No
+  threshold anywhere; the flags only change the display. See
   `docs/design/strict-validation-and-context-surfacing.md`.
+
+### Changed
+
+- **`normalize-mdl-core` is now `normalize-surprisal`**, because what it computes is
+  surprisal (`-log2` of a value's share of its group under the corpus's own frequencies),
+  not minimum description length: nothing in it compares models or charges a model term.
+  `normalize-mdl-ast` and `normalize-mdl-fs` are gone; their producers live in
+  `crates/normalize/src/commands/variation/` as plain functions feeding the counting, and
+  their ranking examples are superseded by the report.
 
 - **`normalize sessions blame`** — traces a file's line provenance through AI/coding
   sessions, not just commits. An analog of `git blame` that goes one hop further: for

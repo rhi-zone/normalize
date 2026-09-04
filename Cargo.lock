@@ -5176,7 +5176,6 @@ dependencies = [
  "normalize-knowledge-graph",
  "normalize-languages",
  "normalize-local-deps",
- "normalize-mdl-ast",
  "normalize-native-rules",
  "normalize-openapi",
  "normalize-output",
@@ -5191,6 +5190,7 @@ dependencies = [
  "normalize-sessions",
  "normalize-shadow",
  "normalize-surface-syntax",
+ "normalize-surprisal",
  "normalize-syntax-rules",
  "normalize-tools",
  "normalize-typegen",
@@ -5754,37 +5754,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "normalize-mdl-ast"
-version = "0.3.2"
-dependencies = [
- "ignore",
- "normalize-languages",
- "normalize-mdl-core",
- "normalize-output",
- "schemars",
- "serde",
- "server-less",
- "tempfile",
- "tree-sitter",
-]
-
-[[package]]
-name = "normalize-mdl-core"
-version = "0.3.2"
-dependencies = [
- "rayon",
-]
-
-[[package]]
-name = "normalize-mdl-fs"
-version = "0.3.2"
-dependencies = [
- "ignore",
- "normalize-mdl-core",
- "tempfile",
-]
-
-[[package]]
 name = "normalize-metrics"
 version = "0.3.2"
 dependencies = [
@@ -6070,6 +6039,13 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.18",
  "tree-sitter",
+]
+
+[[package]]
+name = "normalize-surprisal"
+version = "0.3.2"
+dependencies = [
+ "rayon",
 ]
 
 [[package]]

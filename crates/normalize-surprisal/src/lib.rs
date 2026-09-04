@@ -1,15 +1,19 @@
-//! Generic MDL-style tree encoding core.
+//! Surprisal over grouped observations.
 //!
-//! This crate doesn't know what a tree *is*. It doesn't parse ASTs, doesn't
-//! walk filesystems, doesn't know about tree-sitter or `Path`. It knows one
-//! thing: given a corpus of `(context, symbol)` observations, build a
-//! frequency model from that corpus and score how many bits it costs to
-//! encode any particular `(context, symbol)` pair under that model.
+//! This crate doesn't know what its input is about. It doesn't parse code,
+//! doesn't walk filesystems, doesn't know about tree-sitter or `Path`. It
+//! knows one thing: given observations of the form `(context, symbol)`,
+//! count how often each symbol appears in each context and cost a symbol at
+//! `-log2` of its share of its context. That number is the symbol's
+//! surprisal (its self-information) under the corpus's own frequencies.
+//! (This is not minimum description length: nothing here compares models or
+//! charges for a model's own length. It is the code length of the data
+//! under the corpus's empirical distribution, and nothing more.)
 //!
-//! The mechanism is MDL-flavored: the corpus is its own model (no external
-//! spec, no hand-authored rules). A node is "inconsistent" when it costs
-//! anomalously many bits to encode relative to the corpus's own regularities
-//! -- i.e. relative to what the corpus itself says is normal for that
+//! The corpus is its own reference (no external spec, no hand-authored
+//! rules). A site is "unusual" when it costs many bits relative to what the
+//! corpus itself does elsewhere in the same context -- i.e. relative to what
+//! the corpus itself says is normal for that
 //! context.
 //!
 //! Callers own the meaning of `context` and `symbol`:
