@@ -135,7 +135,7 @@ and this is why the "zero friction" requirement is satisfiable at all. friction 
 
 what surfacing does *not* cover, and the source conversation was right to flag: intent mismatch. a well-formed, non-duplicate function that solves the wrong problem is invisible to both queries. section 8.
 
-### 2.1 the three surfacing queries
+### 2.1 the surfacing queries
 
 `provide(intent)` is not one lookup. it is every admitted explainer read in reverse, so the set of keys is open (1.3); the three that exist for the explainers this doc names, each deterministic:
 
@@ -372,7 +372,7 @@ stated plainly, since the ask was the best answer and not validation.
 
 ---
 
-## 8. what is impossible by construction, what is merely unbuilt, and what cannot be closed
+## 8. what is impossible by construction, what is merely unbuilt, and where the want enters
 
 the stated goal is to eliminate all inconsistency and all incorrectness, preferably by making them unconstructible. an earlier version of this section listed "limits" without sorting them, which let unbuilt things read as impossible and let one silent leak stand that is not silent. this version goes through every residual the doc has and puts each in exactly one of three bins:
 
