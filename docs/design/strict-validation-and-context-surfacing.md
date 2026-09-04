@@ -393,6 +393,22 @@ C:  !xs.iter().all(|x| *x != 0)
 | translation validation (a value-layer rung: smt over loop-free or bounded bodies; alive2 is the working proof this is practical at small scale) | the input/output relation of two bodies | B ≡ C discharges via the iterator combinators' contracts (`any` and `all` as quantifiers) in a decidable theory. A ≡ B needs a loop invariant, which a simple tool finds for this loop and nothing finds in general | exact for loop-free bodies over decidable theories and for loops with declared or structurally derived invariants (3.4). undecidable past that |
 | beyond all four | | | **undecidable** (rice), and permanently. a pair no admitted relation can connect is, to the codebook, two concepts: both explained, both with their own declared contracts, no false merge. the failure direction is safe; the cost is a missed deduplication, and it surfaces the moment someone declares a contract that entails the other's |
 
+a second example, because it behaves differently: a `switch` and an if-else chain over one variable and the same discrete literals, same results.
+
+```
+S:  switch (k) { case 1: return "a"; case 2: return "b"; default: return "z"; }
+I:  if (k === 1) return "a"; else if (k === 2) return "b"; else return "z";
+```
+
+| level | on this example |
+|---|---|
+| structural | `switch_statement` versus a chain of `if_statement`. **miss** |
+| rewrite | one admitted rule, `switch(e){case c₁: s₁ … default: s_d}` ↔ `if e = c₁ {s₁} else if … else {s_d}` (variable arity, so a rule over arm lists), plus arm commutativity for distinct literals so both reach one canonical form: a sorted decision table, `table(k; 1 → "a", 2 → "b", _ → "z")`. unlike the loop-idiom rule above, this rule is **the language's own semantics**, not an asserted equivalence: `switch` is defined as a nested conditional. so it is a *style-class* rule (3.6) and admits with no ratification. it carries **side conditions that are syntactically checkable**: every arm terminates (no fallthrough), the scrutinee is a variable or otherwise pure (a `switch` evaluates it once, the chain evaluates it per arm), the comparisons are strict (javascript `switch` is `===`; a chain written with `==` is a different program), the literals are distinct. when a side condition fails the rule does not fire and the two forms stay two forms, which is the safe direction |
+| contract | applies only if S and I are separate declarations; then `post: result = table(k; …)` makes them `L`-equivalent at declaration as before. but this pair usually lives *inside* one body, and then it is not a duplication question at all: it is a **decision class** ("conditional over discrete literals") with two observed forms, and the mechanism's lens is the class verdict (1.1), not contract equivalence. with the rewrite rule admitted the two forms canonicalize to the same term, so the class is style, the inequality picks the mode (`switch`, or `match` in rust), and conform (2.2) rewrites the minority form. this is the "control flow is the #1 decision class" case from `inferred-opinionation.md`, and it is exactly what that doc wanted the mechanism for |
+| translation validation | loop-free decision trees over literal equality; equivalence is decidable in equality logic and discharges with no rule at all, given a value rung. it also serves as the **oracle for the side conditions**: with an impure scrutinee it models the double evaluation and correctly reports *not equivalent* |
+
+how it differs from the first example, stated: the rewrite rule is auto-admitted (language semantics, style-class) instead of ratified (an idiom, semantic-class); the primary lens is a class verdict (inconsistency, conform to the mode) instead of contract equivalence (duplication, refuse at declaration); the value rung is trivially sufficient (no loops) and doubles as the side-condition check. it is the *easier* case on every level, and the only thing that makes it non-trivial is the side conditions, all of which are syntactic.
+
 three things this settles:
 
 - **there is no "more general" mechanism hiding here.** every level is "equivalent under a declared, decidable relation," and the relations grow by admission the way everything does. the source conversation's "run several encoders" is this table.
