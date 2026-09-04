@@ -63,7 +63,7 @@ anything you can parse into a tree of facts: code, config, filesystem layout, do
 
 ## 5. limits
 
-- **that two things mean the same** is never known. preprocessing can put them in one bucket; only a person or a checker can say they're the same, and a checker beyond types doesn't exist yet.
+- **that two things mean the same** is never known. the facts can put them in one bucket; only a person or a checker can say they're the same, and a checker beyond types doesn't exist yet.
 - **which of two equivalent forms is right** has no answer; consistency is the whole requirement.
 - **which form is right when they aren't equivalent** is the want; a person decides.
 - **what a spec means to say** can't be checked against anything; the spec is what it is. shrink what a person has to certify by forcing more; never zero.
@@ -82,6 +82,6 @@ per file, almost any file written without looking at the counts first gets flagg
 
 built: the counting (`normalize-mdl-core`, `-ast`, `-fs`; library and examples, no cli), exact clone detection (`analyze duplicate-*`), 94 builtin rules (about one with a fix), `normalize-refactor` recipes with `.refactor.scm` for nineteen languages, `normalize-cfg` (blocks and typed edges per function) for sixty-four, `normalize-ratchet` (counts), lsp/http/mcp, the daemon, `normalize init`.
 
-missing: the per-place report and a cli for it; anonymous tokens, identifiers, and tree-sitter field names as streams (the encoders record node kind only today, and that is where most of the real variation lives); a canonical shape hash over the cfg and cfgs cut per statement rather than per function; the identifier/literal bucket and the switch-and-chain map; exposing `type_refs` to rules; the operation-matching for raw edits; a checker beyond types (per language, research-grade).
+missing: the per-place report and a cli for it; richer fact producers (the encoders record node kind only today, and most of the real variation is in tokens, names, and control shape); exposing `type_refs` to rules; the operation-matching for raw edits; a checker beyond types (per language, research-grade).
 
 install path: `cargo install normalize` or `install.sh`, `normalize init`, findings on the first run with nothing configured.
