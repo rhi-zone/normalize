@@ -2,12 +2,12 @@
 
 two problems, one mechanism underneath.
 
-1. **strict validation.** reject most possible programs, without that being painful for whoever is writing.
-2. **context surfacing.** someone writing code (a person or an agent) doesn't know what already exists, and duplicates or diverges from it.
+1. **strict validation.** reject most of what could be added to a body of data, without that being painful for whoever is adding.
+2. **context surfacing.** whoever is adding (a person or an agent) doesn't know what already exists, and duplicates or diverges from it.
 
 hard rule: **no llms and no heuristics in the mechanism.** it has to be deterministic and still do better than guessing.
 
-what came before this doc: `docs/design/ast-compressibility-study.md` (the measurements), the `normalize-mdl-*` crates (the counting, built), and the decision-stream essay in `github-io/docs/decision-stream.md` (the word "codebook").
+the mechanism is about data, any data. code is the instance it was worked out on, and the code-specific parts are marked as such. what came before this doc: `docs/design/ast-compressibility-study.md` (the measurements), the `normalize-mdl-*` crates (the counting, built), and the decision-stream essay in `github-io/docs/decision-stream.md` (the word "codebook").
 
 ## 0. what "heuristic" means
 
@@ -23,21 +23,21 @@ report it: per group, the distribution of values and the sites of each minority 
 
 one pass, linear. no threshold anywhere; the numbers are the report.
 
-given two sets of facts for the same code that disagree about a borderline entry, leave it alone.
+given two sets of facts for the same data that disagree about a borderline entry, leave it alone.
 
 **what it cannot do.** it sees the facts it is given and nothing else. two sites with the same group and value are the same to it; whether they do the same job is the reader's, and often they don't. it never says two things mean the same, and it never fixes anything on the strength of a count.
 
 ## 2. the two problems are one thing at two times
 
-validation asks: what in the codebase explains this site? surfacing asks: what in the codebase already does what i'm about to write? same data, opposite directions. type checking versus hoogle.
+validation asks: what in the existing data explains this site? surfacing asks: what in the existing data already is what i'm about to add? same counts, opposite directions. (for code: type checking versus hoogle.)
 
-surfacing is validation done before writing. if a writer asks first, the duplicate is never written and there is nothing to reject later. that is why strictness doesn't have to mean friction: friction comes from rejecting finished work, not from being strict.
+surfacing is validation done before adding. if the writer asks first, the duplicate is never added and there is nothing to reject later. that is why strictness doesn't have to mean friction: friction comes from rejecting finished work, not from being strict.
 
-surfacing today, with the index normalize has: look up existing names by their first token (`parse…`) and by signature. no vocabulary machinery needed for that.
+for code, surfacing today with the index normalize has: look up existing names by their first token (`parse…`) and by signature.
 
-## 3. what you can build on top (all optional)
+## 3. what you can build on top (all optional; these are the code instance)
 
-the counting says what's usual in a group. it does not say a rewrite is safe at a site, and it does not say a program is right. fixing needs a proof the rewrite is legal there. correctness needs contracts. those are the layers below.
+the counting says what's usual in a group. it does not say a change is safe at a site, and it does not say the whole is right. fixing needs a proof the change is legal there. correctness needs contracts. those are the layers below, worked out for code; other domains have their own versions or none.
 
 **enforce.** turn a count into a rule: "this group uses form A." then new code is checked against it. a site that doesn't match is either fixed, or kept with a note saying why (a record: what, why, when this stops applying). notes are the meter: many notes means the rules are incomplete. records that just say "because" a hundred times don't compress, so they don't game anything.
 
@@ -57,7 +57,7 @@ the counting says what's usual in a group. it does not say a rewrite is safe at 
 
 ## 4. what it is general over
 
-anything you can parse into a tree of facts: code, config, filesystem layout, docs, schemas. each loses layers it doesn't have: no types means no type contracts; no lexical names means no naming; a macro or template layer means the tree isn't the program; a domain with no objective "wrong" (prose quality, design) gets consistency and nothing about correctness. a new project with no corpus imports another project's counts and rules.
+any data. the counting doesn't care what the facts are about. what varies by domain is the layers on top: no types means no type contracts; no names means no naming; a domain with no objective "wrong" (prose quality, design) gets consistency and nothing about correctness. a new body of data with no history imports another's counts and rules.
 
 ## 5. limits
 
@@ -65,9 +65,9 @@ anything you can parse into a tree of facts: code, config, filesystem layout, do
 - **which of two equivalent forms is right** has no answer; consistency is the whole requirement.
 - **which form is right when they aren't equivalent** is the want; a person decides.
 - **what a spec means to say** can't be checked against anything; the spec is what it is. shrink what a person has to certify by forcing more; never zero.
-- **a program is its behaviour.** everything else (names, shapes, decomposition, notes) is implementation and can vary. the ideal description is the behaviour and nothing more; no tool can know how far it is from that.
+- **a thing is what it does, not how it's written.** everything about the writing (names, shapes, decomposition, notes) can vary. the ideal description is the behaviour and nothing more; no tool can know how far it is from that.
 
-## 6. numbers
+## 6. numbers (code instance)
 
 fractal (504 ts files): `export function` 627 vs `export const … = () =>` 29; `??` 714 vs `||` 40; `for … of` 526 vs `.forEach` 40; `switch` 52 vs chain-shaped `else if (x === …)` arms 97. real minority forms in every group checked, in a well-kept corpus.
 
@@ -75,7 +75,7 @@ dx.ts (181 lines, half comments): structure is ordinary (one rare construct, a r
 
 per file, almost any file written without looking at the counts first gets flagged somewhere, because a file with a few percent of flagged sites has at least one. per site, a few percent. written through the tool, zero.
 
-## 7. what exists
+## 7. what exists (in normalize, the code instance)
 
 built: the counting (`normalize-mdl-core`, `-ast`, `-fs`; library and examples, no cli), exact clone detection (`analyze duplicate-*`), 94 builtin rules (about one with a fix), `normalize-refactor` recipes with `.refactor.scm` for nineteen languages, `normalize-cfg` (blocks and typed edges per function) for sixty-four, `normalize-ratchet` (counts), lsp/http/mcp, the daemon, `normalize init`.
 
