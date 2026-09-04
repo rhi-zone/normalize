@@ -15,25 +15,19 @@ a heuristic is a rule that says "probably" and gives you nothing to check. `bits
 
 things that only *propose* (an llm, a ranking, a fuzzy match) are fine as long as nothing is accepted on their say-so.
 
-preprocessing is fine. before counting, turn the code into whatever you want to count over: bytes, tokens, the tree, a control-flow graph, a map that sends a switch and a chain of `k === literal` tests to one dispatch table, anything. say which one you used; use several. what is banned is treating "same after preprocessing" as "the same thing," or rewriting code on that alone.
-
 ## 1. the mechanism
 
-pick a way to look at the code: bytes, tokens, the tree, names, comment presence, file layout, the control-flow graph's shape, a transformation that sends several shapes to one form, the bag of identifiers and literals a span uses. more than one is fine; each sees different things, and keys can be combined (control shape plus the values used plus the enclosing function puts a switch and its matching chain in one bucket and little else).
+input: facts of the form (place, choice), one per site. how the code gets turned into those facts is outside this design; bring your own. what counts as a place is decided there, not here.
 
-what counts as "a place" comes from that pick. under the tree it's this kind of node under that parent; under tokens it's this token after those tokens; under names it's this word in that slot. pick differently and the places change: tree-sitter makes a braced `if` and a bare `if` two choices at one place, another grammar would make them two unrelated things. nothing makes one grouping the right one. so say which you used, use more than one, and where they disagree, that's a finding too.
-
-count what's there. for each place, count which choices were made and how often. a site's cost is `-log₂ p(choice | place)`, counted from the corpus itself. the corpus is its own spec; there is no outside ground truth.
+count them. for each place, which choices were made and how often. a site's cost is `-log₂ p(choice | place)`, from the corpus itself. the corpus is its own spec; there is no outside ground truth.
 
 report it: per place, the distribution of choices and the sites of each minority choice, with the numbers. that's the output. things that match are repeats; things that differ at the same place are variation; things that match nothing are rare. what to do about any of it is the reader's.
 
 one pass, linear. no threshold anywhere; the numbers are the report.
 
-the model is a model. pick one (parent kind as the place is what exists), use it. where two models disagree about a borderline entry, leave it alone.
+given two sets of facts for the same code that disagree about a borderline entry, leave it alone.
 
-counting over the control-flow graph is what turns cross-shape choices into same-place counts: the place is "this control shape" (a three-way dispatch), the choices are the surface forms that produce it (switch, chain, nested ternary), and the report is their distribution. counting over the tree, those were two unrelated numbers.
-
-**what it cannot do.** it can show you two things that share a shape, or share content and position. whether they do the same job is yours, and often they don't: a switch and an if-chain are not the same thing. it never knows that two things mean the same, and it never fixes anything on the strength of a count. two things that look different however you preprocess are invisible to it, and every preprocessing erases something.
+**what it cannot do.** it sees the facts it is given and nothing else. two sites with the same (place, choice) are the same to it; whether they do the same job is the reader's, and often they don't. it never says two things mean the same, and it never fixes anything on the strength of a count.
 
 ## 2. the two problems are one thing at two times
 
