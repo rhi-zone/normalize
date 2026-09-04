@@ -5177,6 +5177,7 @@ dependencies = [
  "normalize-languages",
  "normalize-local-deps",
  "normalize-native-rules",
+ "normalize-observations",
  "normalize-openapi",
  "normalize-output",
  "normalize-path-resolve",
@@ -5796,6 +5797,18 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "tree-sitter",
+]
+
+[[package]]
+name = "normalize-observations"
+version = "0.3.2"
+dependencies = [
+ "ignore",
+ "normalize-code-similarity",
+ "normalize-languages",
+ "normalize-surprisal",
+ "tempfile",
  "tree-sitter",
 ]
 

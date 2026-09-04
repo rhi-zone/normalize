@@ -57,6 +57,7 @@ members = [
     "crates/normalize-module-resolve",
     "crates/normalize-cfg",
     "crates/normalize-surprisal",
+    "crates/normalize-observations",
     "xtask",
     "benches",
 ]

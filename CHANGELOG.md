@@ -23,9 +23,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`normalize-mdl-core` is now `normalize-surprisal`**, because what it computes is
   surprisal (`-log2` of a value's share of its group under the corpus's own frequencies),
   not minimum description length: nothing in it compares models or charges a model term.
-  `normalize-mdl-ast` and `normalize-mdl-fs` are gone; their producers live in
-  `crates/normalize/src/commands/variation/` as plain functions feeding the counting, and
-  their ranking examples are superseded by the report.
+  `normalize-mdl-ast` and `normalize-mdl-fs` are gone; their readings live in the new
+  `normalize-observations` crate (code position/tokens/names/shapes, directory layout) as
+  plain functions feeding the counting, `shapes` now reuses `normalize-code-similarity`'s
+  hashing, and their ranking examples are superseded by the report. `normalize variation`
+  itself is wiring only.
 
 - **`normalize sessions blame`** — traces a file's line provenance through AI/coding
   sessions, not just commits. An analog of `git blame` that goes one hop further: for

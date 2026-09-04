@@ -1,0 +1,17 @@
+[package]
+name = "normalize-observations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Turn a path into (key, value, site) observations under several readings: tree position, token windows, identifier names, and subtree shapes over source code; child layout over directories. Input for normalize-surprisal or any other counter."
+
+[dependencies]
+normalize-surprisal = { path = "../normalize-surprisal", version = "0.3.2" }
+normalize-languages = { path = "../normalize-languages", version = "0.3.2" }
+normalize-code-similarity = { path = "../normalize-code-similarity", version = "0.3.2", default-features = false }
+tree-sitter = "0.26"
+ignore = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"

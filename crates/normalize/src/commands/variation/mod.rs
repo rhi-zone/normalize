@@ -3,70 +3,20 @@
 //!
 //! The counting is [`normalize_surprisal::report`], which takes
 //! `(key, value, site)` observations and knows nothing about where they came
-//! from. Everything in this module is glue that produces such observations
-//! for one caller (this cli): a few readings of source code ([`code`]), one
-//! of directory layout ([`layout`]), and a reader for observations someone
-//! else produced ([`facts`]). None of them is privileged; they are listed in
-//! [`sources`], every one runs by default, and each gets its own labelled
-//! section of the report.
+//! from. The observations come from [`normalize_observations`] (readings of
+//! code and directory layout) or from a file someone else wrote
+//! ([`facts`]). This module is the wiring: which readings to run, how to
+//! cut and order the display, and how to print it.
 
-pub mod code;
 pub mod facts;
-pub mod layout;
 
 use std::path::Path;
 
-use normalize_surprisal::{GroupReport, Observation};
+use normalize_observations::{Obs, Reading, readings};
+use normalize_surprisal::GroupReport;
 use serde::{Deserialize, Serialize};
 
 use crate::output::OutputFormatter;
-
-/// A group key. By convention the first element says what the rest is
-/// about (a grammar name, `fs`, or whatever the producer chose).
-pub type Key = Vec<String>;
-
-/// One observation: a value under a key, at a site (`path:line:col`, a
-/// directory path, or anything the producer wants to show).
-pub type Obs = Observation<Key, String, String>;
-
-/// One way of producing observations from a root path.
-pub struct Source {
-    pub name: &'static str,
-    pub describe: &'static str,
-    pub produce: fn(&Path) -> Result<Vec<Obs>, String>,
-}
-
-/// The sources bundled with this command, in display order. Not a
-/// complete list of anything; a source is a function.
-pub fn sources() -> Vec<Source> {
-    vec![
-        Source {
-            name: "position",
-            describe: "key: grammar, parent kind, field; value: node kind or labelled token",
-            produce: code::position,
-        },
-        Source {
-            name: "tokens",
-            describe: "key: grammar, the previous two leaf tokens; value: the next leaf token",
-            produce: code::tokens,
-        },
-        Source {
-            name: "names",
-            describe: "key: grammar, parent kind, field; value: identifier text",
-            produce: code::names,
-        },
-        Source {
-            name: "shapes",
-            describe: "key: grammar; value: subtree shape (kinds only, no leaf text)",
-            produce: code::shapes,
-        },
-        Source {
-            name: "layout",
-            describe: "key: fs, depth, parent directory's layout; value: directory layout",
-            produce: layout::layout,
-        },
-    ]
-}
 
 // ---------------------------------------------------------------------------
 // Report types
@@ -170,8 +120,8 @@ pub struct Display {
 }
 
 /// Run the command. With `facts`, the only section is the observations read
-/// from that file; otherwise every bundled source runs on `root`, or the one
-/// named by `only`.
+/// from that file; otherwise every reading runs on `root`, or the one named
+/// by `only`.
 pub fn run(
     root: &Path,
     facts: Option<&Path>,
@@ -195,12 +145,12 @@ pub fn run(
             display,
         ));
     } else {
-        let chosen: Vec<Source> = match only {
-            None => sources(),
+        let chosen: Vec<Reading> = match only {
+            None => readings(),
             Some(name) => {
-                let all = sources();
-                let known: Vec<&str> = all.iter().map(|s| s.name).collect();
-                let hit = all.into_iter().find(|s| s.name == name);
+                let all = readings();
+                let known: Vec<&str> = all.iter().map(|r| r.name).collect();
+                let hit = all.into_iter().find(|r| r.name == name);
                 vec![hit.ok_or_else(|| {
                     format!(
                         "unknown source '{name}': expected one of {}",
@@ -209,9 +159,9 @@ pub fn run(
                 })?]
             }
         };
-        for source in chosen {
-            let obs = (source.produce)(root)?;
-            sections.push(section(source.name, source.describe, obs, display));
+        for reading in chosen {
+            let obs = (reading.produce)(root)?;
+            sections.push(section(reading.name, reading.describe, obs, display));
         }
     }
 
@@ -223,7 +173,8 @@ pub fn run(
 
 fn section(name: &str, describe: &str, obs: Vec<Obs>, display: &Display) -> VariationSection {
     let observations = obs.len();
-    let mut groups: Vec<GroupReport<Key, String, String>> = normalize_surprisal::report(&obs);
+    let mut groups: Vec<GroupReport<Vec<String>, String, String>> =
+        normalize_surprisal::report(&obs);
     if display.by == "average" {
         groups.sort_by(|a, b| {
             b.average_minority_bits()

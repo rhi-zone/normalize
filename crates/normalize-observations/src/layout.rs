@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use normalize_surprisal::Observation;
 
-use super::Obs;
+use crate::Obs;
 
 /// Beyond this depth, depth stops discriminating and only fragments groups.
 const MAX_DEPTH: usize = 6;

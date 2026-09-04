@@ -88,12 +88,22 @@ layouts (e.g. `normalize-cli-parser`'s 3-subdir/no-`src` shape vs. the common
     lsp/http/mcp, the daemon, `normalize init`. surfacing today: look up existing names by
     first token and by signature in the index.
   - built (2026-09-04): the counting (`normalize_surprisal::report`, general; the crate
-    was `normalize-mdl-core`, renamed because it computes surprisal, not MDL) and the
-    `normalize variation` command. producers are plain functions in
-    `crates/normalize/src/commands/variation/`, not crates: `position`, `tokens`, `names`,
-    `shapes` (code), `layout` (directories), plus `--facts` for JSONL observations from
-    anywhere. `normalize-mdl-ast` and `normalize-mdl-fs` were deleted (one consumer each,
-    per the crate bar); their ranking examples are superseded by the report.
+    was `normalize-mdl-core`, renamed because it computes surprisal, not MDL); the
+    readings (`normalize-observations`: `code::{position, tokens, names, shapes}`, `shapes`
+    reusing `normalize-code-similarity`'s hashing, and `layout::layout`); and the
+    `normalize variation` command, which is wiring only (`crates/normalize/src/commands/
+    variation/`: the report, the flags, and `--facts` for JSONL observations from
+    anywhere). `normalize-mdl-ast` and `normalize-mdl-fs` were deleted; their ranking
+    examples are superseded by the report.
+  - follow-up for CLAUDE.md (edit needs the user): the crate rule's clause (a) "multiple
+    actual dependents" is not the test the workspace actually uses. 13 crates have exactly
+    one dependent (the binary) and are crates on standalone value; dependent count is a
+    fact about today's import graph, not the code, and anything folded into the binary
+    can never gain a second caller. proposed wording: a crate is a coherent capability
+    whose purpose can be stated without mentioning the cli (the `description` field test);
+    wiring (dispatch, flags, formatting, mounting) stays in `normalize`; how many things
+    import it today is irrelevant. this session first folded the readings into
+    `commands/` under clause (a) and then reversed it under that corrected rule.
   - follow-up: CLAUDE.md's publishing paragraph carries three hand-maintained specifics (a crate
     count, the `publish = false` list, "all at v0.3.2"); replace with wording that points at
     the root `Cargo.toml` members/version and `docs/crates.md` (drafted in session; the

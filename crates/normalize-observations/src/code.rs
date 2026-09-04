@@ -1,13 +1,13 @@
 //! Observations from source code, via tree-sitter. Four readings of the
 //! same parse; each sees some things and erases others.
 
-use std::hash::{Hash, Hasher};
+use std::hash::Hasher;
 use std::path::{Path, PathBuf};
 
 use normalize_surprisal::Observation;
 use tree_sitter::{Node, Tree};
 
-use super::Obs;
+use crate::Obs;
 
 struct ParsedFile {
     path: PathBuf,
@@ -173,29 +173,26 @@ pub fn names(root: &Path) -> Result<Vec<Obs>, String> {
     Ok(out)
 }
 
-/// Subtrees smaller than this (in named nodes) are not observed as shapes;
-/// below it, shapes are single tokens that repeat constantly and say
-/// nothing.
-const MIN_SHAPE_NODES: usize = 4;
+/// Subtrees with fewer nodes than this are not observed as shapes; below
+/// it, shapes are single tokens that repeat constantly and say nothing.
+const MIN_SHAPE_NODES: usize = 8;
 
-/// Key: grammar. Value: the shape of a named subtree, hashed leaves-up over
-/// node kinds only (no leaf text), so identical structure anywhere in the
-/// corpus is one value however it is named. Repeated shapes are the
-/// common values; a shape seen once is a minority of one.
+/// Key: grammar. Value: the shape of a named subtree, hashed with
+/// [`normalize_code_similarity::hash_node_recursive`] with identifiers and
+/// literals elided, so identical structure anywhere in the corpus is one
+/// value however it is named. Repeated shapes are the common values; a
+/// shape seen once is a minority of one.
 pub fn shapes(root: &Path) -> Result<Vec<Obs>, String> {
-    fn hash_into(node: Node, hasher: &mut impl Hasher, count: &mut usize) {
-        node.kind().hash(hasher);
-        *count += 1;
-        let mut cursor = node.walk();
-        for child in node.named_children(&mut cursor) {
-            hash_into(child, hasher, count);
-        }
-    }
     fn walk(node: Node, file: &ParsedFile, out: &mut Vec<Obs>) {
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        let mut size = 0usize;
-        hash_into(node, &mut hasher, &mut size);
-        if size >= MIN_SHAPE_NODES {
+        if node.descendant_count() >= MIN_SHAPE_NODES {
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            normalize_code_similarity::hash_node_recursive(
+                &node,
+                file.source.as_bytes(),
+                &mut hasher,
+                true,
+                true,
+            );
             out.push(Observation::new(
                 site(&file.path, &node),
                 vec![file.grammar.to_string()],
@@ -224,14 +221,12 @@ mod tests {
         f.write_all(contents.as_bytes()).unwrap();
     }
 
+    const TS: &str = "const a = p ?? \"d\";\nconst b = q ?? \"d\";\nconst c = r ?? \"d\";\nconst d = s || \"d\";\n";
+
     #[test]
     fn position_groups_operator_tokens_by_slot() {
         let dir = tempfile::tempdir().unwrap();
-        write(
-            dir.path(),
-            "a.ts",
-            "const a = p ?? \"d\";\nconst b = q ?? \"d\";\nconst c = r ?? \"d\";\nconst d = s || \"d\";\n",
-        );
+        write(dir.path(), "a.ts", TS);
         let groups = normalize_surprisal::report(&position(dir.path()).unwrap());
         let operators = groups
             .iter()
@@ -248,11 +243,7 @@ mod tests {
     #[test]
     fn tokens_and_names_see_the_same_file_differently() {
         let dir = tempfile::tempdir().unwrap();
-        write(
-            dir.path(),
-            "a.ts",
-            "const a = p ?? \"d\";\nconst b = q ?? \"d\";\nconst c = r ?? \"d\";\nconst d = s || \"d\";\n",
-        );
+        write(dir.path(), "a.ts", TS);
         let toks = normalize_surprisal::report(&tokens(dir.path()).unwrap());
         assert!(toks.iter().any(|g| {
             g.context[2] == "identifier" && g.values.iter().any(|v| v.symbol == "??")
