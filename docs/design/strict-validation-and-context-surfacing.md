@@ -31,7 +31,7 @@ one pass, linear. no threshold anywhere; the numbers are the report.
 
 the model is a model. pick one (parent kind as the place is what exists), use it. where two models disagree about a borderline entry, leave it alone.
 
-counting over the control-flow graph is what turns cross-shape choices into same-place counts: the place is "this control shape" (a three-way dispatch), the choices are the surface forms that produce it (switch, chain, nested ternary), and the report is their distribution. under the tree lens those were two unrelated numbers.
+counting over the control-flow graph is what turns cross-shape choices into same-place counts: the place is "this control shape" (a three-way dispatch), the choices are the surface forms that produce it (switch, chain, nested ternary), and the report is their distribution. counting over the tree, those were two unrelated numbers.
 
 **what it cannot do.** it can show you two things that share a shape, or share content and position. whether they do the same job is yours, and often they don't: a switch and an if-chain are not the same thing. it never knows that two things mean the same, and it never fixes anything on the strength of a count. two things that look different however you preprocess are invisible to it, and every preprocessing erases something.
 
