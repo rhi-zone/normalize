@@ -19,7 +19,9 @@ things that only *propose* (an llm, a ranking, a fuzzy match) are fine as long a
 
 pick a way to look at the code: bytes, tokens, the tree, names, comment presence, file layout. more than one is fine; each sees different things.
 
-count what's there. for each place a choice was made (this kind of node under that parent; this token after those tokens; this word in a name slot), count which choices were made and how often. a site's cost is `-log₂ p(choice | place)`, counted from the corpus itself. the corpus is its own spec; there is no outside ground truth.
+what counts as "a place" comes from that pick. under the tree it's this kind of node under that parent; under tokens it's this token after those tokens; under names it's this word in that slot. pick differently and the places change: tree-sitter makes a braced `if` and a bare `if` two choices at one place, another grammar would make them two unrelated things. nothing makes one grouping the right one. so say which you used, use more than one, and where they disagree, that's a finding too.
+
+count what's there. for each place, count which choices were made and how often. a site's cost is `-log₂ p(choice | place)`, counted from the corpus itself. the corpus is its own spec; there is no outside ground truth.
 
 report it: per place, the distribution of choices and the sites of each minority choice, with the numbers. that's the output. things that match are repeats; things that differ at the same place are variation; things that match nothing are rare. what to do about any of it is the reader's.
 
