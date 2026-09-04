@@ -33,7 +33,6 @@ validation asks: what in the existing data explains this site? surfacing asks: w
 
 surfacing is validation done before adding. if the writer asks first, the duplicate is never added and there is nothing to reject later. that is why strictness doesn't have to mean friction: friction comes from rejecting finished work, not from being strict.
 
-for code, surfacing today with the index normalize has: look up existing names by their first token (`parse…`) and by signature.
 
 ## 3. what you can build on top (all optional; these are the code instance)
 
@@ -66,19 +65,3 @@ any data. the counting doesn't care what the facts are about. what varies by dom
 - **which form is right when they aren't equivalent** is the want; a person decides.
 - **what a spec means to say** can't be checked against anything; the spec is what it is. shrink what a person has to certify by forcing more; never zero.
 - **a thing is what it does, not how it's written.** everything about the writing (names, shapes, decomposition, notes) can vary. the ideal description is the behaviour and nothing more; no tool can know how far it is from that.
-
-## 6. numbers (code instance)
-
-fractal (504 ts files): `export function` 627 vs `export const … = () =>` 29; `??` 714 vs `||` 40; `for … of` 526 vs `.forEach` 40; `switch` 52 vs chain-shaped `else if (x === …)` arms 97. real minority forms in every group checked, in a well-kept corpus.
-
-dx.ts (181 lines, half comments): structure is ordinary (one rare construct, a return-ternary with zero corpus hits; ten unrolled identical guard lines); all three exported function names have a first token no other export uses; two defaults hidden in bodies; one comment reference that doesn't resolve (`opts.fallback`, the type has only `idParam`); one comment claim the body contradicts ("wires the rest for you"); and nearly all of the ninety comment lines restate the code or another symbol. this matches the study, which found dx.ts anomalous in names (5.5×) and comments (6.7×), not structure (1.6×).
-
-per file, almost any file written without looking at the counts first gets flagged somewhere, because a file with a few percent of flagged sites has at least one. per site, a few percent. written through the tool, zero.
-
-## 7. what exists (in normalize, the code instance)
-
-built: the counting (`normalize-mdl-core`, `-ast`, `-fs`; library and examples, no cli), exact clone detection (`analyze duplicate-*`), 94 builtin rules (about one with a fix), `normalize-refactor` recipes with `.refactor.scm` for nineteen languages, `normalize-cfg` (blocks and typed edges per function) for sixty-four, `normalize-ratchet` (counts), lsp/http/mcp, the daemon, `normalize init`.
-
-missing: the per-group report and a cli for it; exposing `type_refs` to rules; the operation-matching for raw edits; a checker beyond types (per language, research-grade).
-
-install path: `cargo install normalize` or `install.sh`, `normalize init`, findings on the first run with nothing configured.

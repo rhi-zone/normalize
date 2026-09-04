@@ -158,4 +158,13 @@ this is partial confirmation that an entropy-based measure can detect slop, but 
 
 experiment script: scratchpad session artifact (not committed)
 full results JSON: scratchpad session artifact (not committed)
-</content>
+
+## addendum (2026-09-04): form-choice counts and a single-file trace
+
+measurements gathered while writing `strict-validation-and-context-surfacing.md`, moved here because that doc is about the mechanism and this one is about measurements.
+
+fractal (504 ts files): `export function` 627 vs `export const … = () =>` 29; `??` 714 vs `||` 40; `for … of` 526 vs `.forEach` 40; `switch` 52 vs chain-shaped `else if (x === …)` arms 97. real minority forms in every group checked, in a well-kept corpus.
+
+dx.ts (181 lines, half comments): structure is ordinary (one rare construct, a return-ternary with zero corpus hits; ten unrolled identical guard lines); all three exported function names have a first token no other export uses; two defaults hidden in bodies; one comment reference that doesn't resolve (`opts.fallback`, the type has only `idParam`); one comment claim the body contradicts ("wires the rest for you"); and nearly all of the ninety comment lines restate the code or another symbol. this matches the study, which found dx.ts anomalous in names (5.5×) and comments (6.7×), not structure (1.6×).
+
+per file, almost any file written without looking at the counts first gets flagged somewhere, because a file with a few percent of flagged sites has at least one. per site, a few percent. written through the tool, zero.

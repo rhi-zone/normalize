@@ -77,11 +77,23 @@ layouts (e.g. `normalize-cli-parser`'s 3-subdir/no-`src` shape vs. the common
   ranking; not a rigorous entropy estimator. A future pass could tighten this if the residual
   numbers need to be more than a ranking signal.
 - **Design doc (2026-09-04):** `docs/design/strict-validation-and-context-surfacing.md`.
-  the mechanism is counting choices per place and reporting the distributions; validation
+  the mechanism is counting values per group and reporting the distributions; validation
   and surfacing are the same lookup in opposite directions; enforcement, contracts, naming,
-  and operations are optional layers on top. section 7 lists what exists and what's missing
-  (the per-place report, a cli, anonymous-token and identifier streams). anything picked up
-  from it gets its own TODO entry.
+  and operations are optional layers on top (the code instance). status for the code
+  instance lives here, not in the doc:
+  - built: the counting (`normalize-mdl-core`, `-ast`, `-fs`; library and examples, no cli),
+    exact clone detection (`analyze duplicate-*`), 94 builtin rules (about one with a fix),
+    `normalize-refactor` recipes with `.refactor.scm` for nineteen languages, `normalize-cfg`
+    (blocks and typed edges per function) for sixty-four, `normalize-ratchet` (counts),
+    lsp/http/mcp, the daemon, `normalize init`. surfacing today: look up existing names by
+    first token and by signature in the index.
+  - missing: the per-group report and a cli for it; exposing `type_refs` to rules; the
+    operation-matching for raw edits; a checker beyond types (per language, research-grade).
+  - install path: `cargo install normalize` or `install.sh`, `normalize init`, findings on
+    the first run with nothing configured.
+  - measurements (fractal form-choice counts, the dx.ts trace) are in
+    `docs/design/ast-compressibility-study.md`, addendum.
+  anything picked up from this gets its own TODO entry.
 - **No sanity-check against the study's 72x depth-4 shape-reuse baseline yet** (coordinator
   flagged this as worth doing once the bottom-up encoder is running against a big enough
   corpus — normalize's own workspace subset checked above is real but small; a full-corpus
