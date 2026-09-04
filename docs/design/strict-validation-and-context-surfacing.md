@@ -334,6 +334,29 @@ two consequences, stated because they are easy to get backwards:
 
 so the "llm comments" problem is not a separate problem. a comment is explained iff every sentence in it is the rendering of a vocabulary entry, a decision record, a structured contract, or a resolving reference, and its only authored content is record reasons; everything else is the body narrated and is refused by the inequality. the note-burden meter and "how much prose did a person write" are the same number. section 11 walks a real specimen: most of it is *how* and goes; what remains is re-homed as five structured contracts, three vocabulary entries, and two records, then rendered; one contract claim in it is false and fails the moment it is structured.
 
+### 3.6 the codebook populates itself; a person writes the residual
+
+an earlier version of this doc left the loop between discovery and admission implicit: 3.2 said a candidate "proposed by anything" is admitted iff it compresses, and 4.5 described word admission as a process a person drives. that reads as if the codebook is mostly hand-authored with mechanical checking on top. it is the other way round, and it has to be, or the codebook never gets written for a real corpus. the population pass is automatic, deterministic, and made of three exact operations that already exist in the design; a person writes only what those three cannot.
+
+**the three operations.**
+
+1. **per decision class: admit the mdl-optimal verdict.** for every class (1.1), the candidate verdicts are the forms observed in the corpus and the context-conditional splits over them (the decision tree of `inferred-opinionation.md`, mdl-pruned). the inequality (3.2) picks whichever compresses most, or leaves the class *free* if none does. no threshold, no ranking cut, no human. this is the same computation the mdl encoders already do to produce their rankings, run to completion instead of stopped at "top n."
+2. **per name token: induce the word, its slot, and its contract.** the word is the token; its part of speech is the slot it occupies in the naming grammar (first token of a function name, first token of a predicate, head of a type name); its **contract is the meet of the signature facts over every symbol named with it**: if every `is*` returns `bool`, the contract says `returns bool`; if every `parse*` returns `Result<_, _>` and takes a serialized form, the contract says that. the meet is exact (the strongest property in the fact language that every current use satisfies). it can overfit on few uses, and that is handled the way everything is: a later use that violates the meet is a record, and the relaxation is a retraction transaction (1.1), visible, never silent. `distinct-from` is induced too: two words with equal induced contracts are indistinguishable (4.4), and whether to merge them is itself an inequality (does one word shorten corpus plus codebook, given that merging is a rename transaction), so even synonym collapse is decided, not judged; the surviving spelling is the mode.
+3. **per declaration where an `L` rung exists: declare the strongest postcondition.** 3.4 already requires the declared contract to be entailed by the body's strongest postcondition in `L`; the population pass declares it outright. where no rung exists, there are no value-layer contracts to author and none get authored.
+
+everything the comment layer renders (3.5) follows from these: purposes from the induced words, contracts from the declared ones, references from resolved facts.
+
+**what a person writes, and why it cannot be induced.**
+
+- **the verdict for a semantic class.** a class is *style* iff its alternatives canonicalize to the same term under the admitted rewrite rules and carry the same contract; then the choice among them has no correct answer and the mode is admitted unconditionally. if `L` cannot show the alternatives equivalent, the class is treated as *semantic* (the safe direction) and the modal form is *proposed*, not admitted: the modal semantic pattern can be the modal bug (`inferred-opinionation.md`'s slop trap), and no computation over the corpus can tell a convention from a widespread mistake, because the corpus is the only evidence. a person ratifies. as `L` grows, classes move from semantic to style and leave this list.
+- **the reason on a decision record.** by definition the site was not forced by anything the codebook has, so nothing in the codebook can say why. this is the 8.4 residual and it is the only authored prose (3.5).
+- **the correctness code of a new operation** (section 5). its *shape* can be detected (a primitive sequence that recurs across the edit log compresses the log, so it is a candidate), but its guarantee (free-variable capture handled, references kept intact) is a program and a proof obligation, not a pattern.
+- **a new canonicalizer** (3.1), for the same reason.
+
+**is 99% automatic realistic.** by count, yes, on any corpus with regularities: a mature codebook holds thousands of class verdicts, hundreds of words with induced contracts, and one declared contract per declaration, against dozens of ratified semantic verdicts, a few dozen operations, a handful of canonicalizers, and one reason per record. by effort, the human part is where the taste is, and its size is exactly the note-burden meter. the honest bound: the human share is not fixed at 1%; it is `|semantic classes needing ratification| + |records| + |operations| + |canonicalizers|`, and the first term shrinks as `L` grows and the second shrinks as the codebook tightens, so the share trends down and is never zero.
+
+**why this stays inside the ban.** each of the three operations is an exact computation with a certificate: an inequality on a declared encoding, a meet over facts, a postcondition in a decidable fragment. nothing proposes-and-is-trusted; the discovery lane (an llm, a ranking) can still suggest candidates, but the population pass does not need it and accepts nothing on its say-so.
+
 ## 4. the naming layer: grammar, vocabulary with contracts, concept trie
 
 this is the deterministic answer to semantic duplication. the source conversation got as far as "grammar and closed vocabulary, composable primitives, human decides what is new." this section fills in the mechanism, and section 4.4 is the part that makes it deterministic rather than curated.
@@ -405,7 +428,7 @@ query-by-contract (section 2.1, key 2) is the same machinery from the other side
 
 ### 4.5 admission of a word
 
-the process the source conversation said must exist and never specified:
+on an existing corpus, words are induced, not authored: 3.6 derives the word, its slot, its contract (the meet of its uses' signature facts), and its `distinct-from` set, and admits or merges by the inequality. the process below is what happens at the margin, when a writer declares a name whose tokens the vocabulary does not have:
 
 1. the writer declares a name; the grammar parses it; every token resolves to a word or fails.
 2. an unresolved token is a candidate word. the tool reports every existing word whose contract is indistinguishable from the candidate's declared contract (4.4). empty report → admit. non-empty → the writer either declares `distinct-from` with a distinguishing constraint the fact base can check, or uses the existing word.
@@ -649,7 +672,18 @@ per *file*, rejected, as before: a conjunction over sites fails at the first one
 
 **what "99.99% of programs" means after this.** the claim is about *files* (or commits), not sites, and it holds, but the reasons are not what the phrase suggests. on fractal's own numbers: 442 of 504 files carry jsdoc, which under 3.5 is authored prose with no structured source, so at least 88% of files are rejected on comments alone before anything else is checked; add the noun-named exports (a few dozen of 627), the 714 `??` sites most of which are declarable defaults, and one structural oddity per file, and the conjunction takes the per-file rate to effectively 100%. so "almost all real programs are rejected" is true for any file written without the codebook in hand, and the reason distribution on a well-kept corpus like fractal is **comments ≫ names > declarable-but-undeclared facts > structure**. structural drift is the smallest term. most of the rejection is unaccounted prose and names outside a vocabulary, which is what "inconsistency" means under section 1 (a site no explainer covers), but is not what most people picture when they hear it.
 
-two honest qualifications. first, a large share of that rejection on a legacy corpus is bootstrap debt (1.1): the structured sources have not been authored yet, so nothing can render, and the per-file rate on day one measures how much of the codebook is missing, not how inconsistent the code is with itself; on a corpus that *has* its codebook, a new file written through `provide` and structure editing (section 5) is rejected at 0%, and one written without them at the same near-100% for the same reasons. second, the per-site rate (a few percent) is the number that governs friction, and it is small; the per-file rate is near 100% because of the conjunction, and it is caught one site at a time, at the site, with the reason (3.3). the claim is checkable; it has to be checked per site and read per file.
+two honest qualifications. first, a large share of that rejection on a legacy corpus is bootstrap debt (1.1): the structured sources have not been derived yet, so nothing can render, and the per-file rate on day one measures how much of the codebook is missing, not how inconsistent the code is with itself. second, the per-site rate (a few percent) is the number that governs friction, and it is small; the per-file rate is near 100% because of the conjunction, and it is caught one site at a time, at the site, with the reason (3.3). the claim is checkable; it has to be checked per site and read per file.
+
+**the steady state, once the codebook reflects the corpus** (3.6 has run, the semantic verdicts are ratified, the record reasons are written):
+
+| what is being checked | per site | per file | what the rejected sites are |
+|---|---|---|---|
+| the existing corpus | 0% | 0% | nothing, by construction: the population transaction leaves no site unexplained |
+| new code written through `provide` and structure editing (section 5) | 0% | 0% | nothing: a duplicate name resolves before it is written, a non-forced commit is a hole or a record at the site, a comment is a rendering |
+| new code written without the tooling by a writer fluent in the corpus's conventions | ~1–3% | ~100% for any non-trivial file | almost entirely the **admission queue**: a new concept needing a word, a new value-level fact needing a declaration, a hand-written sentence that is not a rendering; plus the writer's actual deviations, which are few |
+| new code written without the tooling by an llm | ~5–7% (the dx.ts profile) | ~100% | the same queue, plus names outside the vocabulary and prose at the study's measured rates (identifiers 5.5×, comments 6.7× the corpus mean) |
+
+so the phrase "rejects 99.99% of programs" is true per file in every row except the ones where the code was written *with* the codebook, and in the steady state what it rejects is the admission queue, a handful of sites per file, each one either a new thing to admit or a real deviation, each caught at the site with its reason. that is the number the design predicts, and it is the number that makes strictness and zero friction the same thing.
 
 **what is still missing to make this a computation instead of a hand trace,** in the order it bites:
 
