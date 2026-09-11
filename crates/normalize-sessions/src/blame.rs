@@ -163,6 +163,9 @@ pub struct SessionsBlameReport {
     pub matched_lines: usize,
     pub ambiguous_lines: usize,
     pub unattributed_lines: usize,
+    /// Session files that failed to parse and were excluded from attribution.
+    #[serde(skip_serializing_if = "super::is_zero_unparseable")]
+    pub unparseable: super::UnparseableFiles,
 }
 
 impl OutputFormatter for SessionsBlameReport {
@@ -170,6 +173,9 @@ impl OutputFormatter for SessionsBlameReport {
         let mut out = String::new();
         if self.chunks.is_empty() {
             writeln!(out, "No blame data for {}", self.path).unwrap();
+            if let Some(notice) = self.unparseable.notice() {
+                writeln!(out, "{notice}").unwrap();
+            }
             return out;
         }
         writeln!(
@@ -226,6 +232,9 @@ impl OutputFormatter for SessionsBlameReport {
                     .unwrap();
                 }
             }
+        }
+        if let Some(notice) = self.unparseable.notice() {
+            writeln!(out, "{notice}").unwrap();
         }
         out
     }
@@ -288,16 +297,23 @@ fn collect_candidates_from_session(
     format_name: Option<&str>,
     target_path: &str,
     out: &mut Vec<EditCandidate>,
+    unparseable: &mut super::UnparseableFiles,
 ) {
     let session = if let Some(fmt) = format_name {
         match parse_session_with_format(path, fmt) {
             Ok(s) => s,
-            Err(_) => return,
+            Err(_) => {
+                unparseable.push(path.to_path_buf());
+                return;
+            }
         }
     } else {
         match parse_session(path) {
             Ok(s) => s,
-            Err(_) => return,
+            Err(_) => {
+                unparseable.push(path.to_path_buf());
+                return;
+            }
         }
     };
 
@@ -359,7 +375,7 @@ fn collect_all_candidates(
     root: Option<&Path>,
     target_path: &str,
     filter: &BlameSessionFilter,
-) -> Result<Vec<EditCandidate>, String> {
+) -> Result<(Vec<EditCandidate>, super::UnparseableFiles), String> {
     use super::stats::list_all_project_sessions_by_mode;
     use crate::sessions::{FormatRegistry, SessionSource};
 
@@ -425,10 +441,17 @@ fn collect_all_candidates(
     }
 
     let mut candidates = Vec::new();
+    let mut unparseable = super::UnparseableFiles::default();
     for sf in &sessions {
-        collect_candidates_from_session(&sf.path, filter.format_name, target_path, &mut candidates);
+        collect_candidates_from_session(
+            &sf.path,
+            filter.format_name,
+            target_path,
+            &mut candidates,
+            &mut unparseable,
+        );
     }
-    Ok(candidates)
+    Ok((candidates, unparseable))
 }
 
 /// A commit's file content at itself and at its parent (`C^`).
@@ -607,6 +630,7 @@ pub fn build_blame_report(
             matched_lines: 0,
             ambiguous_lines: 0,
             unattributed_lines: 0,
+            unparseable: super::UnparseableFiles::default(),
         });
     }
 
@@ -633,7 +657,7 @@ pub fn build_blame_report(
         .map(|entries| entries.into_iter().map(|e| (e.hash, e.timestamp)).collect())
         .unwrap_or_default();
 
-    let candidates = collect_all_candidates(Some(root), &target_path, filter)?;
+    let (candidates, unparseable) = collect_all_candidates(Some(root), &target_path, filter)?;
 
     let mut contents = CommitContentCache::new(root, path);
     let mut chunks = Vec::new();
@@ -687,6 +711,7 @@ pub fn build_blame_report(
         matched_lines,
         ambiguous_lines,
         unattributed_lines,
+        unparseable,
     })
 }
 

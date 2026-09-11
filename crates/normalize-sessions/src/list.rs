@@ -78,6 +78,9 @@ pub struct SessionListReport {
     /// Present when `--limit` truncated the results.
     #[serde(skip_serializing_if = "Option::is_none")]
     truncated: Option<super::TruncationInfo>,
+    /// Session files that failed to parse; their row shows placeholder zero stats.
+    #[serde(skip_serializing_if = "super::is_zero_unparseable")]
+    unparseable: super::UnparseableFiles,
     /// Whether any subagent sessions are included (controls column display).
     #[serde(skip)]
     #[schemars(skip)]
@@ -148,6 +151,9 @@ impl OutputFormatter for SessionListReport {
         if let Some(ref t) = self.truncated {
             lines.push(t.notice());
         }
+        if let Some(notice) = self.unparseable.notice() {
+            lines.push(notice);
+        }
         lines.join("\n")
     }
 
@@ -195,6 +201,9 @@ impl OutputFormatter for SessionListReport {
         if let Some(ref t) = self.truncated {
             use nu_ansi_term::Color::DarkGray;
             lines.push(DarkGray.paint(t.notice()).to_string());
+        }
+        if let Some(notice) = self.unparseable.notice() {
+            lines.push(Yellow.paint(notice).to_string());
         }
         lines.join("\n")
     }
@@ -244,6 +253,9 @@ struct SessionStats {
     message_count: usize,
     tool_use_count: usize,
     first_timestamp: Option<u64>,
+    /// False when the file failed to parse — stats above are placeholder
+    /// zeros, not a genuinely empty session.
+    parsed: bool,
 }
 
 /// Extract rich stats from a session file.
@@ -254,6 +266,7 @@ fn extract_session_stats(path: &Path) -> SessionStats {
             message_count: 0,
             tool_use_count: 0,
             first_timestamp: None,
+            parsed: false,
         };
     };
 
@@ -296,6 +309,7 @@ fn extract_session_stats(path: &Path) -> SessionStats {
         message_count: user_messages,
         tool_use_count: tool_calls,
         first_timestamp: duration_seconds,
+        parsed: true,
     }
 }
 
@@ -392,6 +406,7 @@ pub fn build_session_list(
 
     let has_subagents = sessions.iter().any(|s| s.parent_session_id.is_some());
 
+    let mut unparseable = super::UnparseableFiles::default();
     let mut items: Vec<SessionListItem> = sessions
         .iter()
         .map(|s| {
@@ -404,6 +419,9 @@ pub fn build_session_list(
             let age_seconds = s.mtime.elapsed().map(|d| d.as_secs()).unwrap_or(0);
             let project = project_from_path(&s.path);
             let stats = extract_session_stats(&s.path);
+            if !stats.parsed {
+                unparseable.push(s.path.clone());
+            }
             SessionListItem {
                 id,
                 path: s.path.clone(),
@@ -475,6 +493,7 @@ pub fn build_session_list(
     Ok(SessionListReport {
         sessions: items,
         truncated,
+        unparseable,
         has_subagents,
     })
 }

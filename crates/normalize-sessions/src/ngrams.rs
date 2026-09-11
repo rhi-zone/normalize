@@ -60,6 +60,9 @@ pub struct NgramsReport {
     pub messages_processed: usize,
     /// Total unique n-grams found (before truncation to top-K).
     pub total_unique: usize,
+    /// Session files that failed to parse and were excluded.
+    #[serde(skip_serializing_if = "super::is_zero_unparseable")]
+    pub unparseable: super::UnparseableFiles,
 }
 
 impl OutputFormatter for NgramsReport {
@@ -67,6 +70,9 @@ impl OutputFormatter for NgramsReport {
         let mut out = String::new();
         if self.ngrams.is_empty() {
             writeln!(out, "No {}-grams found.", self.n).unwrap();
+            if let Some(notice) = self.unparseable.notice() {
+                writeln!(out, "{notice}").unwrap();
+            }
             return out;
         }
         writeln!(
@@ -86,6 +92,9 @@ impl OutputFormatter for NgramsReport {
             let bar_len = (entry.count * bar_width) / max_count.max(1);
             let bar: String = "#".repeat(bar_len);
             writeln!(out, "  {:>6}  {:<30}  {}", entry.count, entry.ngram, bar).unwrap();
+        }
+        if let Some(notice) = self.unparseable.notice() {
+            writeln!(out, "{notice}").unwrap();
         }
         out
     }
@@ -216,10 +225,15 @@ pub fn build_ngrams_report(
 
     let mut counts: HashMap<String, usize> = HashMap::new();
     let mut messages_processed = 0usize;
+    let mut unparseable = super::UnparseableFiles::default();
 
     for sf in &sessions {
-        let Ok(session) = parse_session(&sf.path) else {
-            continue;
+        let session = match parse_session(&sf.path) {
+            Ok(s) => s,
+            Err(_) => {
+                unparseable.push(sf.path.clone());
+                continue;
+            }
         };
 
         for turn in &session.turns {
@@ -278,5 +292,6 @@ pub fn build_ngrams_report(
         n,
         messages_processed,
         total_unique,
+        unparseable,
     })
 }

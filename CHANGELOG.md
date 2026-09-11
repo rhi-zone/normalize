@@ -166,6 +166,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Session files with a metadata preamble (`ai-title`, `agent-name`, `agent-setting`,
+  `mode`, `permission-mode`, `atis-latch`, `bridge-session`) were silently dropped from
+  `normalize sessions` output.** `ClaudeCodeFormat::detect` (`crates/
+  normalize-chat-sessions/src/formats/claude_code.rs`) only peeked the first 5 lines of a
+  session file looking for a `user`/`assistant`/`summary`/`file-history-snapshot` record;
+  newer sessions write a preamble of one or more metadata records before the first
+  message record, pushing it past the peek window and making the whole file "Unknown log
+  format". `detect` now scans up to 64 lines and also recognizes the preamble record
+  types directly. Separately, `sessions messages`, `sessions list`, and `sessions
+  ngrams` (and, on audit, `cost`, `blame`, `heatmap`, `parallelization`, `patterns`, and
+  `subagents`) dropped any file that still failed to parse with zero indication — a
+  quiet day and a parser failure looked identical in the output. All nine now count and
+  report unparseable files via a shared `UnparseableFiles` field/notice instead of
+  swallowing them.
 - **`normalize view` showed an annotated Groovy class/method's signature as just
   its leading annotation** (e.g. `@Immutable class Point { ... }` rendered as
   `@Immutable: L17-26`, with `Point` never appearing). Root cause was in the

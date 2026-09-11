@@ -32,6 +32,9 @@ pub struct ParallelizationReport {
     pub groups: Vec<ParallelGroup>,
     pub total_turns: usize,
     pub total_savings: usize,
+    /// Session files that failed to parse and were excluded.
+    #[serde(default, skip_serializing_if = "super::is_zero_unparseable")]
+    pub unparseable: super::UnparseableFiles,
 }
 
 impl OutputFormatter for ParallelizationReport {
@@ -39,6 +42,9 @@ impl OutputFormatter for ParallelizationReport {
         let mut out = String::new();
         if self.groups.is_empty() {
             writeln!(out, "No parallelization opportunities found.").unwrap();
+            if let Some(notice) = self.unparseable.notice() {
+                writeln!(out, "{notice}").unwrap();
+            }
             return out;
         }
         writeln!(
@@ -63,6 +69,9 @@ impl OutputFormatter for ParallelizationReport {
             )
             .unwrap();
         }
+        if let Some(notice) = self.unparseable.notice() {
+            writeln!(out, "{notice}").unwrap();
+        }
         out
     }
 
@@ -70,6 +79,9 @@ impl OutputFormatter for ParallelizationReport {
         let mut out = String::new();
         if self.groups.is_empty() {
             writeln!(out, "\x1b[2mNo parallelization opportunities found.\x1b[0m").unwrap();
+            if let Some(notice) = self.unparseable.notice() {
+                writeln!(out, "\x1b[33m{notice}\x1b[0m").unwrap();
+            }
             return out;
         }
         writeln!(
@@ -93,6 +105,9 @@ impl OutputFormatter for ParallelizationReport {
                 calls.join(" \x1b[2m→\x1b[0m ")
             )
             .unwrap();
+        }
+        if let Some(notice) = self.unparseable.notice() {
+            writeln!(out, "\x1b[33m{notice}\x1b[0m").unwrap();
         }
         out
     }
@@ -153,15 +168,15 @@ fn short_path(p: &str) -> String {
 }
 
 /// Analyze a single session file for parallelization opportunities.
-pub fn analyze_parallelization(
+fn analyze_parallelization(
     path: &Path,
     format_name: Option<&str>,
     threshold: usize,
-) -> Option<ParallelizationReport> {
+) -> Result<ParallelizationReport, ()> {
     let session = if let Some(fmt) = format_name {
-        parse_session_with_format(path, fmt).ok()?
+        parse_session_with_format(path, fmt).map_err(|_| ())?
     } else {
-        parse_session(path).ok()?
+        parse_session(path).map_err(|_| ())?
     };
 
     let mut groups: Vec<ParallelGroup> = Vec::new();
@@ -214,11 +229,12 @@ pub fn analyze_parallelization(
     }
 
     let total_savings = groups.iter().map(|g| g.savings).sum();
-    Some(ParallelizationReport {
+    Ok(ParallelizationReport {
         session_path: path.to_path_buf(),
         groups,
         total_turns,
         total_savings,
+        unparseable: super::UnparseableFiles::default(),
     })
 }
 
@@ -247,12 +263,16 @@ pub fn build_parallelization_report_for_session(
         groups: Vec::new(),
         total_turns: 0,
         total_savings: 0,
+        unparseable: super::UnparseableFiles::default(),
     };
 
     for path in &paths {
-        if let Some(r) = analyze_parallelization(path, format_name, threshold) {
-            merged.groups.extend(r.groups);
-            merged.total_turns += r.total_turns;
+        match analyze_parallelization(path, format_name, threshold) {
+            Ok(r) => {
+                merged.groups.extend(r.groups);
+                merged.total_turns += r.total_turns;
+            }
+            Err(()) => merged.unparseable.push(path.clone()),
         }
     }
 
@@ -346,12 +366,16 @@ pub fn build_parallelization_report(
         groups: Vec::new(),
         total_turns: 0,
         total_savings: 0,
+        unparseable: super::UnparseableFiles::default(),
     };
 
     for sf in &sessions {
-        if let Some(r) = analyze_parallelization(&sf.path, format_name, threshold) {
-            merged.groups.extend(r.groups);
-            merged.total_turns += r.total_turns;
+        match analyze_parallelization(&sf.path, format_name, threshold) {
+            Ok(r) => {
+                merged.groups.extend(r.groups);
+                merged.total_turns += r.total_turns;
+            }
+            Err(()) => merged.unparseable.push(sf.path.clone()),
         }
     }
 

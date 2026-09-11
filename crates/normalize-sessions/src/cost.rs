@@ -43,6 +43,9 @@ pub struct CostReport {
     pub cache_efficiency_pct: Option<f64>,
     /// Models seen in this session.
     pub models: Vec<String>,
+    /// Session files that failed to parse and were excluded from the totals.
+    #[serde(default, skip_serializing_if = "super::is_zero_unparseable")]
+    pub unparseable: super::UnparseableFiles,
 }
 
 impl CostReport {
@@ -165,6 +168,9 @@ impl OutputFormatter for CostReport {
         if let Some(e) = self.cache_efficiency_pct {
             writeln!(out, "  Cache efficiency:    {:.1}%", e).unwrap();
         }
+        if let Some(notice) = self.unparseable.notice() {
+            writeln!(out, "{notice}").unwrap();
+        }
         out
     }
 
@@ -245,6 +251,9 @@ impl OutputFormatter for CostReport {
         if let Some(e) = self.cache_efficiency_pct {
             writeln!(out, "  Cache efficiency:    \x1b[33m{:.1}%\x1b[0m", e).unwrap();
         }
+        if let Some(notice) = self.unparseable.notice() {
+            writeln!(out, "\x1b[33m{notice}\x1b[0m").unwrap();
+        }
         out
     }
 }
@@ -265,9 +274,11 @@ fn fmt_tokens(n: u64) -> String {
 fn build_report_from_turns(
     session_path: PathBuf,
     turn_usages: Vec<(usize, TokenUsage)>,
+    unparseable: super::UnparseableFiles,
 ) -> CostReport {
     let mut report = CostReport {
         session_path,
+        unparseable,
         ..Default::default()
     };
 
@@ -305,12 +316,17 @@ fn build_report_from_turns(
     report
 }
 
-/// Collect turn usages from a session file.
-fn collect_turn_usages(path: &Path, format_name: Option<&str>) -> Option<Vec<(usize, TokenUsage)>> {
+/// Collect turn usages from a session file. `Err` means the file failed to
+/// parse — distinct from `Ok(vec![])`, which means it parsed but had no
+/// turns carrying token usage.
+fn collect_turn_usages(
+    path: &Path,
+    format_name: Option<&str>,
+) -> Result<Vec<(usize, TokenUsage)>, ()> {
     let session = if let Some(fmt) = format_name {
-        parse_session_with_format(path, fmt).ok()?
+        parse_session_with_format(path, fmt).map_err(|_| ())?
     } else {
-        parse_session(path).ok()?
+        parse_session(path).map_err(|_| ())?
     };
 
     let usages: Vec<(usize, TokenUsage)> = session
@@ -320,7 +336,7 @@ fn collect_turn_usages(path: &Path, format_name: Option<&str>) -> Option<Vec<(us
         .filter_map(|(i, t)| t.token_usage.map(|u| (i, u)))
         .collect();
 
-    Some(usages)
+    Ok(usages)
 }
 
 /// Build a cost report for a single session (by ID).
@@ -344,21 +360,37 @@ pub fn build_cost_report_for_session(
 
     // For a single session, show per-turn breakdown.
     if paths.len() == 1 {
-        let usages = collect_turn_usages(&paths[0], format_name).unwrap_or_default();
-        return Ok(build_report_from_turns(paths[0].clone(), usages));
+        let mut unparseable = super::UnparseableFiles::default();
+        let usages = collect_turn_usages(&paths[0], format_name).unwrap_or_else(|_| {
+            unparseable.push(paths[0].clone());
+            Vec::new()
+        });
+        return Ok(build_report_from_turns(
+            paths[0].clone(),
+            usages,
+            unparseable,
+        ));
     }
 
     // Multiple sessions: aggregate (no per-turn detail, just totals).
     let mut all_usages: Vec<(usize, TokenUsage)> = Vec::new();
+    let mut unparseable = super::UnparseableFiles::default();
     let mut offset = 0;
     for path in &paths {
-        if let Some(usages) = collect_turn_usages(path, format_name) {
-            let n = usages.len();
-            all_usages.extend(usages.into_iter().map(|(i, u)| (i + offset, u)));
-            offset += n;
+        match collect_turn_usages(path, format_name) {
+            Ok(usages) => {
+                let n = usages.len();
+                all_usages.extend(usages.into_iter().map(|(i, u)| (i + offset, u)));
+                offset += n;
+            }
+            Err(()) => unparseable.push(path.clone()),
         }
     }
-    Ok(build_report_from_turns(paths[0].clone(), all_usages))
+    Ok(build_report_from_turns(
+        paths[0].clone(),
+        all_usages,
+        unparseable,
+    ))
 }
 
 /// Build a cost report across multiple filtered sessions (aggregate totals only).
@@ -442,14 +474,22 @@ pub fn build_cost_report(
     }
 
     let mut all_usages: Vec<(usize, TokenUsage)> = Vec::new();
+    let mut unparseable = super::UnparseableFiles::default();
     let mut offset = 0;
     for sf in &sessions {
-        if let Some(usages) = collect_turn_usages(&sf.path, format_name) {
-            let n = usages.len();
-            all_usages.extend(usages.into_iter().map(|(i, u)| (i + offset, u)));
-            offset += n;
+        match collect_turn_usages(&sf.path, format_name) {
+            Ok(usages) => {
+                let n = usages.len();
+                all_usages.extend(usages.into_iter().map(|(i, u)| (i + offset, u)));
+                offset += n;
+            }
+            Err(()) => unparseable.push(sf.path.clone()),
         }
     }
 
-    Ok(build_report_from_turns(PathBuf::from("."), all_usages))
+    Ok(build_report_from_turns(
+        PathBuf::from("."),
+        all_usages,
+        unparseable,
+    ))
 }

@@ -109,6 +109,9 @@ pub struct PatternsReport {
     /// Present when `--limit` truncated the session list.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub truncated: Option<super::TruncationInfo>,
+    /// Session files that failed to parse and were excluded.
+    #[serde(skip_serializing_if = "super::is_zero_unparseable")]
+    pub unparseable: super::UnparseableFiles,
 }
 
 impl OutputFormatter for PatternsReport {
@@ -157,6 +160,9 @@ impl OutputFormatter for PatternsReport {
         if let Some(ref t) = self.truncated {
             let _ = writeln!(out);
             let _ = writeln!(out, "{}", t.notice());
+        }
+        if let Some(notice) = self.unparseable.notice() {
+            let _ = writeln!(out, "{notice}");
         }
 
         out
@@ -234,6 +240,9 @@ impl OutputFormatter for PatternsReport {
             use nu_ansi_term::Color::DarkGray;
             let _ = writeln!(out);
             let _ = writeln!(out, "{}", DarkGray.paint(t.notice()));
+        }
+        if let Some(notice) = self.unparseable.notice() {
+            let _ = writeln!(out, "{}", Yellow.paint(notice));
         }
 
         out
@@ -355,11 +364,11 @@ fn format_matrix_pretty(out: &mut String, matrix: &TransitionMatrix) {
 fn extract_tool_sequence(
     path: &Path,
     format_name: Option<&str>,
-) -> Option<(Vec<String>, usize, String)> {
+) -> Result<(Vec<String>, usize, String), ()> {
     let session = if let Some(fmt) = format_name {
-        parse_session_with_format(path, fmt).ok()?
+        parse_session_with_format(path, fmt).map_err(|_| ())?
     } else {
-        parse_session(path).ok()?
+        parse_session(path).map_err(|_| ())?
     };
 
     let mut tools = Vec::new();
@@ -388,7 +397,7 @@ fn extract_tool_sequence(
         }
     }
 
-    Some((tools, session.turns.len(), first_user_msg))
+    Ok((tools, session.turns.len(), first_user_msg))
 }
 
 /// Build a transition count map from a tool sequence.
@@ -585,24 +594,28 @@ pub fn build_patterns_report(
 
     let mut session_data: Vec<SessionData> = Vec::new();
     let mut population_counts: HashMap<(String, String), usize> = HashMap::new();
+    let mut unparseable = super::UnparseableFiles::default();
 
     for sf in &sessions {
-        if let Some((tools, turn_count, first_msg)) = extract_tool_sequence(&sf.path, format_name) {
-            let counts = build_transition_counts(&tools);
+        match extract_tool_sequence(&sf.path, format_name) {
+            Ok((tools, turn_count, first_msg)) => {
+                let counts = build_transition_counts(&tools);
 
-            // Accumulate into population counts
-            for ((from, to), count) in &counts {
-                *population_counts
-                    .entry((from.clone(), to.clone()))
-                    .or_insert(0) += count;
+                // Accumulate into population counts
+                for ((from, to), count) in &counts {
+                    *population_counts
+                        .entry((from.clone(), to.clone()))
+                        .or_insert(0) += count;
+                }
+
+                session_data.push(SessionData {
+                    path: sf.path.to_string_lossy().to_string(),
+                    tools,
+                    turn_count,
+                    first_user_message: first_msg,
+                });
             }
-
-            session_data.push(SessionData {
-                path: sf.path.to_string_lossy().to_string(),
-                tools,
-                turn_count,
-                first_user_message: first_msg,
-            });
+            Err(()) => unparseable.push(sf.path.clone()),
         }
     }
 
@@ -712,5 +725,6 @@ pub fn build_patterns_report(
         common_end_tools,
         per_session,
         truncated,
+        unparseable,
     })
 }

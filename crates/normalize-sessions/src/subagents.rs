@@ -23,6 +23,9 @@ pub struct SubagentSummaryItem {
 pub struct SubagentsReport {
     pub parent_id: String,
     pub subagents: Vec<SubagentSummaryItem>,
+    /// Subagent session files that failed to parse; their row shows placeholder zero stats.
+    #[serde(skip_serializing_if = "super::is_zero_unparseable")]
+    pub unparseable: super::UnparseableFiles,
 }
 
 impl OutputFormatter for SubagentsReport {
@@ -50,6 +53,9 @@ impl OutputFormatter for SubagentsReport {
                 duration,
                 item.tool_calls,
             );
+        }
+        if let Some(notice) = self.unparseable.notice() {
+            let _ = writeln!(out, "{notice}");
         }
         out
     }
@@ -84,6 +90,9 @@ impl OutputFormatter for SubagentsReport {
                 Cyan.paint(duration),
                 Yellow.paint(format!("{} tools", item.tool_calls)),
             );
+        }
+        if let Some(notice) = self.unparseable.notice() {
+            let _ = writeln!(out, "{}", Yellow.paint(notice));
         }
         out
     }
@@ -132,9 +141,12 @@ pub fn build_subagents_report(
         .collect();
 
     let mut items = Vec::new();
+    let mut unparseable = super::UnparseableFiles::default();
     for sf in &subagent_files {
-        let session = parse_session(&sf.path)
-            .unwrap_or_else(|_| Session::new(sf.path.clone(), source.name()));
+        let session = parse_session(&sf.path).unwrap_or_else(|_| {
+            unparseable.push(sf.path.clone());
+            Session::new(sf.path.clone(), source.name())
+        });
         let tokens = session.total_tokens();
         let tool_calls = session.tool_uses().count();
 
@@ -171,6 +183,7 @@ pub fn build_subagents_report(
     Ok(SubagentsReport {
         parent_id,
         subagents: items,
+        unparseable,
     })
 }
 

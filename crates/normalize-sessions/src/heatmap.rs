@@ -65,6 +65,9 @@ pub struct HeatmapReport {
     pub total_files: usize,
     pub hot_files: usize,
     pub read_only_files: usize,
+    /// Session files that failed to parse and were excluded.
+    #[serde(default, skip_serializing_if = "super::is_zero_unparseable")]
+    pub unparseable: super::UnparseableFiles,
 }
 
 impl OutputFormatter for HeatmapReport {
@@ -72,6 +75,9 @@ impl OutputFormatter for HeatmapReport {
         let mut out = String::new();
         if self.files.is_empty() {
             writeln!(out, "No file operations found.").unwrap();
+            if let Some(notice) = self.unparseable.notice() {
+                writeln!(out, "{notice}").unwrap();
+            }
             return out;
         }
         writeln!(
@@ -97,6 +103,9 @@ impl OutputFormatter for HeatmapReport {
             )
             .unwrap();
         }
+        if let Some(notice) = self.unparseable.notice() {
+            writeln!(out, "{notice}").unwrap();
+        }
         out
     }
 
@@ -104,6 +113,9 @@ impl OutputFormatter for HeatmapReport {
         let mut out = String::new();
         if self.files.is_empty() {
             writeln!(out, "\x1b[2mNo file operations found.\x1b[0m").unwrap();
+            if let Some(notice) = self.unparseable.notice() {
+                writeln!(out, "\x1b[33m{notice}\x1b[0m").unwrap();
+            }
             return out;
         }
         writeln!(
@@ -133,6 +145,9 @@ impl OutputFormatter for HeatmapReport {
             )
             .unwrap();
         }
+        if let Some(notice) = self.unparseable.notice() {
+            writeln!(out, "\x1b[33m{notice}\x1b[0m").unwrap();
+        }
         out
     }
 }
@@ -153,16 +168,23 @@ fn accumulate_file_ops(
     path: &Path,
     format_name: Option<&str>,
     map: &mut HashMap<String, FileHeatEntry>,
+    unparseable: &mut super::UnparseableFiles,
 ) {
     let session = if let Some(fmt) = format_name {
         match parse_session_with_format(path, fmt) {
             Ok(s) => s,
-            Err(_) => return,
+            Err(_) => {
+                unparseable.push(path.to_path_buf());
+                return;
+            }
         }
     } else {
         match parse_session(path) {
             Ok(s) => s,
-            Err(_) => return,
+            Err(_) => {
+                unparseable.push(path.to_path_buf());
+                return;
+            }
         }
     };
 
@@ -197,6 +219,7 @@ fn finalize_report(
     session_path: PathBuf,
     mut map: HashMap<String, FileHeatEntry>,
     top: usize,
+    unparseable: super::UnparseableFiles,
 ) -> HeatmapReport {
     let total_files = map.len();
     for entry in map.values_mut() {
@@ -228,6 +251,7 @@ fn finalize_report(
         total_files,
         hot_files,
         read_only_files,
+        unparseable,
     }
 }
 
@@ -252,11 +276,12 @@ pub fn build_heatmap_report_for_session(
     }
 
     let mut map: HashMap<String, FileHeatEntry> = HashMap::new();
+    let mut unparseable = super::UnparseableFiles::default();
     for path in &paths {
-        accumulate_file_ops(path, format_name, &mut map);
+        accumulate_file_ops(path, format_name, &mut map, &mut unparseable);
     }
 
-    Ok(finalize_report(paths[0].clone(), map, top))
+    Ok(finalize_report(paths[0].clone(), map, top, unparseable))
 }
 
 /// Build a heatmap report across multiple filtered sessions.
@@ -341,9 +366,10 @@ pub fn build_heatmap_report(
     }
 
     let mut map: HashMap<String, FileHeatEntry> = HashMap::new();
+    let mut unparseable = super::UnparseableFiles::default();
     for sf in &sessions {
-        accumulate_file_ops(&sf.path, format_name, &mut map);
+        accumulate_file_ops(&sf.path, format_name, &mut map, &mut unparseable);
     }
 
-    Ok(finalize_report(PathBuf::from("."), map, top))
+    Ok(finalize_report(PathBuf::from("."), map, top, unparseable))
 }

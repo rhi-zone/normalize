@@ -14,6 +14,27 @@ use std::path::{Path, PathBuf};
 /// Claude Code session log format (JSONL).
 pub struct ClaudeCodeFormat;
 
+/// How many leading lines `detect` scans for a recognizable `type`.
+///
+/// Newer sessions open with a metadata preamble (several record types, one
+/// per line) before the first message record, so this has to be wide enough
+/// to see past a preamble, not just the first handful of lines.
+const DETECT_PEEK_LINES: usize = 64;
+
+/// Metadata record types seen preceding the first message record in a
+/// session file. Recognizing these lets `detect` succeed even when the
+/// window doesn't reach an actual message record (e.g. a metadata-only
+/// stub, or a preamble longer than `DETECT_PEEK_LINES`).
+const PREAMBLE_TYPES: &[&str] = &[
+    "ai-title",
+    "agent-name",
+    "agent-setting",
+    "mode",
+    "permission-mode",
+    "atis-latch",
+    "bridge-session",
+];
+
 /// Resolve the Claude Code projects root, honoring `CLAUDE_SESSIONS_DIR`.
 ///
 /// Returns `$CLAUDE_SESSIONS_DIR` when set, otherwise `~/.claude/projects`
@@ -83,18 +104,25 @@ impl SessionSource for ClaudeCodeFormat {
             return 0.0;
         }
 
-        // Peek at first few lines
-        for line in peek_lines(path, 5) {
-            if let Ok(entry) = serde_json::from_str::<Value>(&line) {
-                // Claude Code has type field with specific values
-                if let Some(t) = entry.get("type").and_then(|v| v.as_str())
-                    && matches!(
-                        t,
-                        "user" | "assistant" | "summary" | "file-history-snapshot"
-                    )
-                {
-                    return 1.0;
-                }
+        // Sessions may open with a metadata preamble (ai-title, agent-name,
+        // agent-setting, mode, permission-mode, atis-latch, bridge-session, ...)
+        // before the first message record, so the peek window has to be wide
+        // enough to see past it rather than a fixed handful of lines.
+        for line in peek_lines(path, DETECT_PEEK_LINES) {
+            let Ok(entry) = serde_json::from_str::<Value>(&line) else {
+                continue;
+            };
+            let Some(t) = entry.get("type").and_then(|v| v.as_str()) else {
+                continue;
+            };
+            if matches!(
+                t,
+                "user" | "assistant" | "summary" | "file-history-snapshot"
+            ) {
+                return 1.0;
+            }
+            if PREAMBLE_TYPES.contains(&t) {
+                return 0.9;
             }
         }
         0.0

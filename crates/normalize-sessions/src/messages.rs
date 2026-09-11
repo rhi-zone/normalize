@@ -205,6 +205,9 @@ pub struct MessagesReport {
     /// Present when `--limit` truncated the session list.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub truncated: Option<super::TruncationInfo>,
+    /// Session files that failed to parse and were excluded.
+    #[serde(skip_serializing_if = "super::is_zero_unparseable")]
+    pub unparseable: super::UnparseableFiles,
     #[serde(skip)]
     #[schemars(skip)]
     pub(crate) show_usage: bool,
@@ -414,6 +417,9 @@ impl OutputFormatter for MessagesReport {
         if let Some(ref t) = self.truncated {
             lines.push(t.notice());
         }
+        if let Some(notice) = self.unparseable.notice() {
+            lines.push(notice);
+        }
 
         lines.join("\n")
     }
@@ -592,6 +598,9 @@ impl OutputFormatter for MessagesReport {
         ));
         if let Some(ref t) = self.truncated {
             lines.push(format!("\x1b[90m{}\x1b[0m", t.notice()));
+        }
+        if let Some(notice) = self.unparseable.notice() {
+            lines.push(format!("\x1b[33m{notice}\x1b[0m"));
         }
 
         lines.join("\n")
@@ -895,10 +904,15 @@ pub fn build_messages_report(
 
     let mut messages = Vec::new();
     let mut session_count = 0;
+    let mut unparseable = super::UnparseableFiles::default();
 
     for sf in &sessions {
-        let Ok(session) = parse_session(&sf.path) else {
-            continue;
+        let session = match parse_session(&sf.path) {
+            Ok(s) => s,
+            Err(_) => {
+                unparseable.push(sf.path.clone());
+                continue;
+            }
         };
         session_count += 1;
 
@@ -1119,6 +1133,7 @@ pub fn build_messages_report(
         messages,
         stats,
         truncated,
+        unparseable,
         show_usage,
         line_mode: context_lines > 0,
         sort_spec,

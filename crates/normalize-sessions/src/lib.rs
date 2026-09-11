@@ -139,6 +139,58 @@ impl TruncationInfo {
     }
 }
 
+/// Session files that failed to parse and were excluded from a report.
+///
+/// Surfaced so a report distinguishes "no data" from "some files couldn't be
+/// read" — the two looked identical before this existed, since parse
+/// failures were dropped with no count and no output.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+pub struct UnparseableFiles {
+    /// Number of session files that failed to parse.
+    pub count: usize,
+    /// Paths of the failed files (bounded by callers when reporting text).
+    pub paths: Vec<PathBuf>,
+}
+
+impl UnparseableFiles {
+    /// Record one file that failed to parse.
+    pub fn push(&mut self, path: PathBuf) {
+        self.count += 1;
+        self.paths.push(path);
+    }
+
+    /// Human-readable notice for text/pretty output, or `None` when nothing was dropped.
+    pub fn notice(&self) -> Option<String> {
+        if self.count == 0 {
+            return None;
+        }
+        const MAX_SHOWN: usize = 5;
+        let shown: Vec<String> = self
+            .paths
+            .iter()
+            .take(MAX_SHOWN)
+            .map(|p| p.display().to_string())
+            .collect();
+        let more = self.count.saturating_sub(shown.len());
+        let suffix = if more > 0 {
+            format!(" (+{more} more)")
+        } else {
+            String::new()
+        };
+        Some(format!(
+            "Warning: {} session file(s) failed to parse and were skipped: {}{}",
+            self.count,
+            shown.join(", "),
+            suffix
+        ))
+    }
+}
+
+/// `serde(skip_serializing_if)` predicate for an empty [`UnparseableFiles`].
+pub fn is_zero_unparseable(u: &UnparseableFiles) -> bool {
+    u.count == 0
+}
+
 /// Session filter mode: which kinds of sessions to include.
 #[derive(
     Debug,
