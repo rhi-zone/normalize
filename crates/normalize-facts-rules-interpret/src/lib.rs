@@ -699,6 +699,11 @@ pub fn prime_rule_engine(
     let program = Program::from_ast(ast).map_err(InterpretError::Parse)?;
 
     let mut engine = Engine::new(program);
+    // JIT is x86_64-only and requires the "jit" feature in ascent-interpreter.
+    #[cfg(all(target_arch = "x86_64", feature = "jit"))]
+    engine
+        .enable_jit()
+        .map_err(|e| InterpretError::Parse(e.to_string()))?;
     populate_facts_with_sources(&mut engine, relations)?;
     engine
         .run()
