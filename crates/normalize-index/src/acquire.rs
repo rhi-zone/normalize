@@ -16,8 +16,8 @@ use crate::get_normalize_dir;
 /// Open or create an index for a directory.
 /// Index is stored in .normalize/index.sqlite (or NORMALIZE_INDEX_DIR if set).
 pub async fn open(root: &Path, walk: &WalkConfig) -> Result<FileIndex, libsql::Error> {
-    let moss_dir = get_normalize_dir(root);
-    let db_path = moss_dir.join("index.sqlite");
+    let normalize_dir = get_normalize_dir(root);
+    let db_path = normalize_dir.join("index.sqlite");
     let mut idx = FileIndex::open(&db_path, root).await?;
     idx.set_walk_config(walk.clone().with_daemon_baseline());
     Ok(idx)

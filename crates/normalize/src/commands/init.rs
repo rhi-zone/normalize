@@ -303,7 +303,7 @@ mod tests {
         let lines: Vec<&str> = content.lines().collect();
 
         // New entries should be inserted after .normalize/*, before other_stuff
-        let moss_idx = lines.iter().position(|l| *l == ".normalize/*").unwrap();
+        let normalize_idx = lines.iter().position(|l| *l == ".normalize/*").unwrap();
         let other_idx = lines.iter().position(|l| *l == "other_stuff").unwrap();
         let config_idx = lines
             .iter()
@@ -311,7 +311,10 @@ mod tests {
             .unwrap();
 
         // All new entries should be between .normalize/* and other_stuff
-        assert!(config_idx > moss_idx, "config should be after .normalize/*");
+        assert!(
+            config_idx > normalize_idx,
+            "config should be after .normalize/*"
+        );
         assert!(
             config_idx < other_idx,
             "config should be before other_stuff"

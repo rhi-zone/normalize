@@ -7,7 +7,7 @@
 //! - `["math.add", left, right]` → binary operation
 //! - `["std.if", cond, then, else]` → conditional
 //!
-//! This format is compact and used for storage (e.g., lotus verbs).
+//! This format is compact and used for storage (e.g., habitat verbs).
 
 mod from_sexpr;
 mod to_sexpr;

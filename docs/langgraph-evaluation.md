@@ -19,7 +19,7 @@ flowchart TB
     Frontends --> Orchestration
     Frontends --> DirectAccess
 
-    subgraph Orchestration["Orchestration (spore)"]
+    subgraph Orchestration["Orchestration (moonlet)"]
         O1[Agent loops]
         O2[Sessions]
         O3[Memory]
@@ -94,9 +94,9 @@ Pure, stateless tools that any orchestrator can call:
 - `analyze(target)` → health/complexity/security
 
 ### Orchestration is optional, separate
-- Orchestration now lives in [spore](https://github.com/user/spore)
+- Orchestration now lives in [moonlet](https://github.com/rhi-zone/moonlet)
 - Normalize provides intelligence primitives, not agent loops
-- External callers (LangGraph, Claude, spore) bring their own orchestration
+- External callers (LangGraph, Claude, moonlet) bring their own orchestration
 
 ### Context Layer is the product
 What makes normalize valuable:
@@ -149,7 +149,7 @@ Not a reason to adopt or reject LangGraph.
 
 ## Recommendations
 
-1. **Don't add orchestration to normalize** - That's spore's domain
+1. **Don't add orchestration to normalize** - That's moonlet's domain
 2. **Do keep NormalizeAPI tool-shaped** - Usable by any orchestrator
 3. **Do make Context Layer explicit** - Reusable by external callers
 4. **Consider LangGraph integration** - As one frontend, not foundation
@@ -158,7 +158,7 @@ Not a reason to adopt or reject LangGraph.
 
 | Concern | LangGraph | Normalize |
 |---------|-----------|------|
-| Orchestration | ✓ Their strength | Not in scope (see spore) |
+| Orchestration | ✓ Their strength | Not in scope (see moonlet) |
 | Working memory | ✗ Chat history | ✓ Structured, manageable |
 | Persistence | ✓ Mature | Shadow Git (code-specific) |
 | Multi-frontend | ✗ Python graphs | ✓ MCP, TUI, CLI, HTTP, A2A |

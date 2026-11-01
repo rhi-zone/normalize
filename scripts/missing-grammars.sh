@@ -10,18 +10,18 @@ arborium_langs=$(curl -sL "https://crates.io/api/v1/crates/arborium/2.4.5" | \
     grep '^lang-' | cut -d- -f2- | sort -u)
 
 # Get implemented languages from normalize-languages Cargo.toml (exclude comments)
-moss_langs=$(grep -v '^#' crates/normalize-languages/Cargo.toml | \
+normalize_langs=$(grep -v '^#' crates/normalize-languages/Cargo.toml | \
     grep -oE 'lang-[a-z0-9-]+' | cut -d- -f2- | sort -u)
 
 arborium_count=$(echo "$arborium_langs" | wc -l)
-moss_count=$(echo "$moss_langs" | wc -l)
+normalize_count=$(echo "$normalize_langs" | wc -l)
 
-echo "=== normalize-languages: $moss_count implemented ==="
-echo "$moss_langs" | tr '\n' ' '
+echo "=== normalize-languages: $normalize_count implemented ==="
+echo "$normalize_langs" | tr '\n' ' '
 echo -e "\n"
 
 echo "=== arborium: $arborium_count available ==="
-missing=$(comm -23 <(echo "$arborium_langs") <(echo "$moss_langs"))
+missing=$(comm -23 <(echo "$arborium_langs") <(echo "$normalize_langs"))
 
 if [[ -z "$missing" ]]; then
     echo "=== All grammars implemented! ==="

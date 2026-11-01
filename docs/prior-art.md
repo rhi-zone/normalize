@@ -181,7 +181,7 @@ Within-project parallelization makes sense when you're *forced* to work on one c
 - Checkpoints map to normalize's Shadow Git approach
 - MCP integration shows importance of protocol interoperability
 - The SDK release confirms: agent infrastructure is becoming a platform play
-- Boris's Plan Mode + auto-accept pattern could inform spore agent UX
+- Boris's Plan Mode + auto-accept pattern could inform moonlet agent UX
 - CLAUDE.md as institutional memory is similar to normalize's approach
 - Verification loops are critical - normalize already runs tests unprompted
 
@@ -213,9 +213,9 @@ Two contrasting experiences with Claude Code at different scales:
   - Experience matters: can guide architectural decisions, not just define features
 - **Conclusion**: Force multiplier, but requires experienced developer oversight
 
-**Rhizome Ecosystem (normalize authors, Dec 2025 - ongoing)** - Large-scale systems development:
+**rhi ecosystem (normalize authors, Dec 2025 - ongoing)** - Large-scale systems development:
 - **Scale**: 13 projects, ~493k lines of code (scc counts)
-- **Projects**: normalize (126k), resin (111k), burn-models (97k), rescribe (35k), ooxml (35k), dew (34k), cambium (12k), trellis (11k), spore (10k), flora (9k), pith (7k), nursery (5k), claude-code-hub (2k)
+- **Projects**: normalize (126k), unshape (111k), sketchpad (97k), rescribe (35k), ooxml (35k), dew (34k), paraphase (12k), server-less (11k), moonlet (10k), zone (9k), portals (7k), myenv (5k), claude-code-hub (2k)
 - **Timeline**: ~5 weeks (started Dec 17, 2025)
 - **Tool**: Vanilla Claude Code - same tool as Gewirtz
 - **Mental model**: Collaborative peer with domain expertise gaps, not "junior developer"
@@ -227,7 +227,7 @@ Two contrasting experiences with Claude Code at different scales:
   - **Pattern establishment**: Feature flags, trait patterns, registry designs - Claude implements correctly once pattern is established and documented
   - **Same tools, different output**: No special tooling beyond vanilla Claude Code - the difference is developer guidance and architectural vision
 
-| Aspect | Gewirtz (Single App) | Rhizome (Ecosystem) |
+| Aspect | Gewirtz (Single App) | rhi (Ecosystem) |
 |--------|---------------------|---------------------|
 | Scale | ~1 app | 13 projects, ~493k lines |
 | Timeline | 8 hours over 1 month | ~5 weeks continuous |
@@ -243,13 +243,13 @@ Several factors likely compound:
 - **Testing integration**: Tight automated feedback loops enable faster iteration. The single-app project explicitly had limited automated testing ("90% of attention to testing" = manual). More tests = faster feedback = more confident iteration.
 - **Knowledge capture**: Systematic CLAUDE.md discipline vs ad-hoc project notes
 
-**Epistemic honesty**: Is ~493k lines in 5 weeks actually good, or just voluminous? Unknown. The Rhizome projects compile and pass their tests, but that doesn't mean the code is correct, maintainable, or well-designed. It's possible the output is fragile and the authors just don't know it yet. Volume is not velocity, and velocity is not quality. This comparison should be read as "here's what happened" not "here's what you should expect."
+**Epistemic honesty**: Is ~493k lines in 5 weeks actually good, or just voluminous? Unknown. The rhi projects compile and pass their tests, but that doesn't mean the code is correct, maintainable, or well-designed. It's possible the output is fragile and the authors just don't know it yet. Volume is not velocity, and velocity is not quality. This comparison should be read as "here's what happened" not "here's what you should expect."
 
-Spot-checking architecture (ooxml, dew, resin, burn-models) shows clean structure: domain-driven crate splits, trait-based APIs, good docs. At this scale, you're producing more code than you can personally review - but if tests are comprehensive, why does that matter? Tests *are* review. The real gap is workarounds that slip through: TODOs, placeholder implementations, "good enough for now" that becomes permanent. You can grep for `TODO`, search for common copout patterns - but heuristics aren't perfect. You'll catch most, not all.
+Spot-checking architecture (ooxml, dew, unshape, sketchpad) shows clean structure: domain-driven crate splits, trait-based APIs, good docs. At this scale, you're producing more code than you can personally review - but if tests are comprehensive, why does that matter? Tests *are* review. The real gap is workarounds that slip through: TODOs, placeholder implementations, "good enough for now" that becomes permanent. You can grep for `TODO`, search for common copout patterns - but heuristics aren't perfect. You'll catch most, not all.
 
 But also: human code is equally imperfect. Good reviewers catch each other's mistakes - except when they don't. No process catches everything. The question isn't "is AI-generated code perfect" but "is it better or worse than the alternative at the same scale." That's an empirical question without a clear answer yet.
 
-burn-models is known to not work correctly for many model types, not because of bad architecture, but because ML reimplementation is inherently hard (undocumented details, numeric precision, no ground truth to test against). A human team would likely have similar issues. Clean code ≠ correct code, and comprehensive tests only test what you thought to test - true for all code, not just AI-generated.
+sketchpad is known to not work correctly for many model types, not because of bad architecture, but because ML reimplementation is inherently hard (undocumented details, numeric precision, no ground truth to test against). A human team would likely have similar issues. Clean code ≠ correct code, and comprehensive tests only test what you thought to test - true for all code, not just AI-generated.
 
 **On "AI hallucination"**: The critique "AIs hallucinate" misses the point. Humans make mistakes too - typos, wrong assumptions, subtle bugs. The question isn't "does the generator make errors" but "do the feedback loops catch them." If the code compiles, passes tests, and does what you want when you run it - does it matter if there were hallucinations along the way that got caught? The real risk is errors that *don't* get caught (subtle incorrectness that passes tests), but that's the same risk as human bugs that pass review. "Vibe coding is doomed because AI hallucinates" is like "programming is doomed because humans make typos." It's only doomed if your feedback loops don't catch errors. Tight loops matter more than the error source.
 
@@ -1387,8 +1387,8 @@ MCP tool definitions use JSON Schema, which is verbose:
 - Chunking/context approach for managing LLM context windows
 - Research for context window optimization
 
-### Spore Implementation Notes
-- [ ] Design compact tool encoding for spore agent (bypass JSON Schema)
+### Moonlet Implementation Notes
+- [ ] Design compact tool encoding for moonlet agent (bypass JSON Schema)
 - [ ] Investigate code-mode approach (LLM writes Python, not tool calls)
 - [ ] Benchmark token savings vs MCP overhead
 

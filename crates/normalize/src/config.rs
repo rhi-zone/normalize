@@ -372,10 +372,10 @@ mod tests {
     #[test]
     fn test_load_project_config() {
         let dir = TempDir::new().unwrap();
-        let moss_dir = dir.path().join(".normalize");
-        std::fs::create_dir_all(&moss_dir).unwrap();
+        let normalize_dir = dir.path().join(".normalize");
+        std::fs::create_dir_all(&normalize_dir).unwrap();
 
-        let config_path = moss_dir.join("config.toml");
+        let config_path = normalize_dir.join("config.toml");
         let mut file = std::fs::File::create(&config_path).unwrap();
         writeln!(
             file,
@@ -399,10 +399,10 @@ enabled = true
     #[test]
     fn test_partial_config() {
         let dir = TempDir::new().unwrap();
-        let moss_dir = dir.path().join(".normalize");
-        std::fs::create_dir_all(&moss_dir).unwrap();
+        let normalize_dir = dir.path().join(".normalize");
+        std::fs::create_dir_all(&normalize_dir).unwrap();
 
-        let config_path = moss_dir.join("config.toml");
+        let config_path = normalize_dir.join("config.toml");
         let mut file = std::fs::File::create(&config_path).unwrap();
         writeln!(
             file,
@@ -422,10 +422,10 @@ auto_start = false
     #[test]
     fn test_aliases_config() {
         let dir = TempDir::new().unwrap();
-        let moss_dir = dir.path().join(".normalize");
-        std::fs::create_dir_all(&moss_dir).unwrap();
+        let normalize_dir = dir.path().join(".normalize");
+        std::fs::create_dir_all(&normalize_dir).unwrap();
 
-        let config_path = moss_dir.join("config.toml");
+        let config_path = normalize_dir.join("config.toml");
         let mut file = std::fs::File::create(&config_path).unwrap();
         writeln!(
             file,
@@ -495,10 +495,10 @@ config = []
         use crate::output::ColorMode;
 
         let dir = TempDir::new().unwrap();
-        let moss_dir = dir.path().join(".normalize");
-        std::fs::create_dir_all(&moss_dir).unwrap();
+        let normalize_dir = dir.path().join(".normalize");
+        std::fs::create_dir_all(&normalize_dir).unwrap();
 
-        let config_path = moss_dir.join("config.toml");
+        let config_path = normalize_dir.join("config.toml");
         let mut file = std::fs::File::create(&config_path).unwrap();
         writeln!(
             file,
@@ -532,10 +532,10 @@ highlight = false
     #[test]
     fn test_view_context_files_custom() {
         let dir = TempDir::new().unwrap();
-        let moss_dir = dir.path().join(".normalize");
-        std::fs::create_dir_all(&moss_dir).unwrap();
+        let normalize_dir = dir.path().join(".normalize");
+        std::fs::create_dir_all(&normalize_dir).unwrap();
 
-        let config_path = moss_dir.join("config.toml");
+        let config_path = normalize_dir.join("config.toml");
         std::fs::write(
             &config_path,
             "[view]\ncontext_files = [\"README.md\", \"SUMMARY.md\"]\n",
@@ -577,10 +577,10 @@ highlight = false
     #[test]
     fn test_walk_config_custom() {
         let dir = TempDir::new().unwrap();
-        let moss_dir = dir.path().join(".normalize");
-        std::fs::create_dir_all(&moss_dir).unwrap();
+        let normalize_dir = dir.path().join(".normalize");
+        std::fs::create_dir_all(&normalize_dir).unwrap();
 
-        let config_path = moss_dir.join("config.toml");
+        let config_path = normalize_dir.join("config.toml");
         std::fs::write(
             &config_path,
             r#"
@@ -606,13 +606,13 @@ exclude = [".git", "node_modules", ".cache"]
         // bootstrap and causing the daemon to walk into .normalize/ and spin.
         // Applying with_daemon_baseline() after load() must fix this.
         let dir = TempDir::new().unwrap();
-        let moss_dir = dir.path().join(".normalize");
-        std::fs::create_dir_all(&moss_dir).unwrap();
+        let normalize_dir = dir.path().join(".normalize");
+        std::fs::create_dir_all(&normalize_dir).unwrap();
 
         // Config exists but has no [walk] section — mirrors the reproducer projects
         // (/home/me/git/private-repo and /home/me/git/pterror/fuwafuwa).
         std::fs::write(
-            moss_dir.join("config.toml"),
+            normalize_dir.join("config.toml"),
             r#"
 [daemon]
 # enabled = true

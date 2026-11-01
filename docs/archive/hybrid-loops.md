@@ -32,16 +32,16 @@ from normalize.agent_loop import (
 )
 
 # Create individual executors
-moss_executor = NormalizeToolExecutor(root=project_root)
+normalize_executor = NormalizeToolExecutor(root=project_root)
 llm_executor = LLMToolExecutor(config=llm_config)
 
 # Combine them with prefix routing
 composite = CompositeToolExecutor(
     executors={
-        "normalize.": moss_executor,
+        "normalize.": normalize_executor,
         "llm.": llm_executor,
     },
-    default=moss_executor,
+    default=normalize_executor,
 )
 
 # Define a loop using prefixed tool names
@@ -78,7 +78,7 @@ await mcp_executor.connect()
 # Add to composite
 composite = CompositeToolExecutor(
     executors={
-        "normalize.": moss_executor,
+        "normalize.": normalize_executor,
         "mcp.": mcp_executor,
         "llm.": llm_executor,
     }

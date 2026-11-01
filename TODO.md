@@ -2233,7 +2233,7 @@ See `docs/ad-hoc-dispatch.md` for the full design tenet and ecosystem evidence.
 
 **Status:** Viable. Extraction sufficient (spike confirmed). Rule-side logic needed.
 
-**What it detects:** N parallel dispatch tables over the same closed name-set where one registry/trait/visitor belongs — strongest signal is *drift* (set-difference of key-sets between parallel tables). Reproduced wick and marinada drift mechanically using `normalize syntax query`.
+**What it detects:** N parallel dispatch tables over the same closed name-set where one registry/trait/visitor belongs — strongest signal is *drift* (set-difference of key-sets between parallel tables). Reproduced dew and marinada drift mechanically using `normalize syntax query`.
 
 **Rule-side logic needed (extraction is not the bottleneck):**
 1. Per-function scoping by row-range — to isolate individual dispatch tables rather than treating a file as one bag of keys.

@@ -87,7 +87,7 @@ A spike confirmed that normalize's existing extraction infrastructure is suffici
 
 The spike reproduced both known drift cases mechanically:
 
-- **wick**: `inverse_lerp` and `remap` absent from cuda/hip backends; `asinh`, `cbrt`, `fma`, `hypot`, `copysign` absent from CPU backends — all detected by set-difference over the 11 parallel `*_func_name` tables in `wick-scalar`.
+- **dew**: `inverse_lerp` and `remap` absent from cuda/hip backends; `asinh`, `cbrt`, `fma`, `hypot`, `copysign` absent from CPU backends — all detected by set-difference over the 11 parallel `*_func_name` tables in `dew-scalar`.
 - **marinada**: 46 `Expr` operation kinds typed but not evaluated — detected by set-difference between the `typecheck.ts` switch and the `evaluate.ts` switch.
 
 **To become a real rule**, three pieces of rule-side logic are needed (the extraction itself is sufficient):
@@ -105,7 +105,7 @@ The spike reproduced both known drift cases mechanically:
 | Codebase | The signature concretely | Drift? |
 |---|---|---|
 | **crescent `static/`** | 16-way `solve_*` handler table keyed on constraint-kind (`solve.lua:3993` `get_handlers`); `solve_index` ~665 LOC; `$`-intrinsic if-chain (`intrinsic.lua:912`); CLAUDE.md confesses the `is_numeric_tid` violation (git-confirmed). Canonical worked example. | Not measured — the whole architecture was the finding |
-| **wick** | 11 parallel `*_func_name` tables in `wick-scalar`, no shared registry | Yes: `inverse_lerp`/`remap` absent cuda/hip; `cbrt`/`fma`/`hypot`/`copysign`/`asinh` absent CPU backends |
+| **dew** | 11 parallel `*_func_name` tables in `dew-scalar`, no shared registry | Yes: `inverse_lerp`/`remap` absent cuda/hip; `cbrt`/`fma`/`hypot`/`copysign`/`asinh` absent CPU backends |
 | **marinada** | 4 `switch(arr[0])` passes over `Expr` with no visitor (`evaluate.ts:302`, `typecheck.ts:1027` `_infer`→`inferOp:1701`, `typecheck.ts:3387` `walkLin`, jit, optimizer) | Yes: 46 ops typed-not-evaluated |
 | **rescribe** | 3 parallel `match fmt` arms bypassing `Parser`/`Emitter` traits (`rescribe-cli/src/main.rs:805/874/900`) | Not measured |
 | **reincarnate** | `EngineOrigin`→string match (`main.rs:509-514`); disasm bypasses `Frontend` pipeline (`main.rs:1876`) | Not measured |

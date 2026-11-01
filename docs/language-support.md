@@ -254,7 +254,8 @@ lang-scala = ["arborium/lang-scala"]
 ```rust
 // normalize-languages/src/traits.rs
 
-use rhizome_moss_core::{tree_sitter::Node, Language};
+use crate::Language;
+use tree_sitter::Node;
 
 /// Unified language support trait
 pub trait LanguageSupport: Send + Sync {
@@ -366,7 +367,8 @@ pub struct Export {
 // normalize-languages/src/python.rs
 
 use crate::traits::*;
-use rhizome_moss_core::{tree_sitter::Node, Language};
+use crate::Language;
+use tree_sitter::Node;
 
 pub struct PythonSupport;
 
@@ -513,7 +515,7 @@ impl LanguageSupport for PythonSupport {
 // normalize-languages/src/registry.rs
 
 use crate::traits::LanguageSupport;
-use rhizome_moss_core::Language;
+use crate::Language;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -548,7 +550,7 @@ pub fn supported_languages() -> Vec<Language> {
 ```rust
 // normalize-cli/src/skeleton.rs (after refactor)
 
-use rhizome_moss_languages::{get_support, LanguageSupport, Symbol};
+use normalize_languages::{get_support, LanguageSupport, Symbol};
 
 pub fn extract_skeleton(path: &Path, content: &str) -> Vec<Symbol> {
     let lang = Language::from_path(path)?;
@@ -619,10 +621,10 @@ The `validate_node_kinds` test in `registry.rs` checks that all node kind string
 
 ```bash
 # 1. See which kinds are invalid for a language
-cargo test -p rhizome-normalize-languages validate_node_kinds -- --ignored 2>&1 | grep "Python:"
+cargo test -p normalize-languages validate_node_kinds -- --ignored 2>&1 | grep "Python:"
 
 # 2. Dump valid node kinds for that grammar
-DUMP_GRAMMAR=python cargo test -p rhizome-normalize-languages dump_node_kinds -- --nocapture --ignored
+DUMP_GRAMMAR=python cargo test -p normalize-languages dump_node_kinds -- --nocapture --ignored
 
 # 3. Find the correct node kind name
 # e.g., "async_function_definition" doesn't exist, but "function_definition" does
@@ -632,7 +634,7 @@ DUMP_GRAMMAR=python cargo test -p rhizome-normalize-languages dump_node_kinds --
 # Replace invalid kind with correct one, or remove if not applicable
 
 # 5. Re-run validation to confirm fix
-cargo test -p rhizome-normalize-languages validate_node_kinds -- --ignored 2>&1 | grep "Python:"
+cargo test -p normalize-languages validate_node_kinds -- --ignored 2>&1 | grep "Python:"
 ```
 
 **Common patterns:**

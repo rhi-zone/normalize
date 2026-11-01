@@ -247,9 +247,9 @@ Before a language backend is "ready":
    - Individual clients: `fetch`, `axios`, `ky`, `openapi-fetch`, `requests`, `httpx`, etc.
    - `typescript` would then = `typescript-types` + `typescript-validators` + `typescript-clients`
 
-4. **Relationship to trellis?** Trellis outputs specs, normalize-typegen consumes them. Clean boundary:
+4. **Relationship to server-less?** Server-less outputs specs, normalize-typegen consumes them. Clean boundary:
    ```
-   trellis (Rust impl → specs) → normalize codegen (specs → polyglot types)
+   server-less (Rust impl → specs) → normalize codegen (specs → polyglot types)
    ```
    Separate repos, complementary tools.
 

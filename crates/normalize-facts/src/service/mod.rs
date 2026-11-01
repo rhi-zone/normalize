@@ -1020,8 +1020,8 @@ async fn stats_data(root: Option<&Path>) -> Result<FactsStats, String> {
         .unwrap_or_else(std::env::current_dir)
         .map_err(|e| format!("Failed to get current directory: {e}"))?;
 
-    let moss_dir = get_normalize_dir(&root);
-    let db_path = moss_dir.join("index.sqlite");
+    let normalize_dir = get_normalize_dir(&root);
+    let db_path = normalize_dir.join("index.sqlite");
     let db_size = std::fs::metadata(&db_path).map(|m| m.len()).unwrap_or(0);
 
     let idx = open_index(&root).await?;

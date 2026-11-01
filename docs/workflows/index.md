@@ -1,6 +1,6 @@
 # Workflow Design
 
-Design documents for structured patterns accomplishing common software engineering tasks. These patterns inform [spore](https://github.com/user/spore) workflow implementations.
+Design documents for structured patterns accomplishing common software engineering tasks. These patterns inform [moonlet](https://github.com/rhi-zone/moonlet) workflow implementations.
 
 ## What is a Workflow?
 

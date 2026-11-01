@@ -33,7 +33,7 @@ Philosophy:
 
 ### Automatic Tracking
 - Every `normalize edit` operation creates a shadow commit
-- External tools (e.g., spore) can integrate with shadow git for tracking their edits
+- External tools (e.g., moonlet) can integrate with shadow git for tracking their edits
 - Commit message includes: operation, target, timestamp, optional user message
 - Only tracks files modified by normalize, not external changes
 

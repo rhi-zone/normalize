@@ -2,7 +2,7 @@
 
 Historical analysis of session logs from `~/.claude/projects/-home-me-git-normalize/`.
 
-> **Note:** This analysis predates the spore split. References to `normalize @agent` and `normalize workflow` describe functionality that now lives in [spore](https://github.com/user/spore).
+> **Note:** This analysis predates the moonlet split. References to `normalize @agent` and `normalize workflow` describe functionality that now lives in [moonlet](https://github.com/rhi-zone/moonlet).
 
 ## Session Overview
 

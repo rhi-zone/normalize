@@ -3,8 +3,8 @@
 //! This IR is deliberately minimal and opcode-agnostic. It represents
 //! common programming constructs without domain-specific knowledge.
 //!
-//! Domain operations like `lotus.spawn_entity(x)` are just function calls -
-//! the runtime (spore) provides the actual implementations.
+//! Domain operations like `habitat.spawn_entity(x)` are just function calls -
+//! the runtime (moonlet) provides the actual implementations.
 
 mod expr;
 mod pat;

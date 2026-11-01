@@ -34,13 +34,13 @@
 //! - `["math.add", left, right]` → binary operation
 //! - `["console.log", "hello"]` → function call
 //!
-//! This format is used for storage (e.g., lotus verbs).
+//! This format is used for storage (e.g., habitat verbs).
 //!
 //! # Note on Translation Fidelity
 //!
 //! This is **surface-level** translation, not semantic transpilation like
 //! Haxe or ReScript. The IR captures syntax structure; domain semantics
-//! are handled by the runtime (e.g., spore).
+//! are handled by the runtime (e.g., moonlet).
 
 pub mod ir;
 pub mod registry;

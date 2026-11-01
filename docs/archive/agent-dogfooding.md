@@ -1,6 +1,6 @@
 # Agent Dogfooding (Historical)
 
-Archived insights from using the normalize agent on itself. Agent functionality now lives in [spore](https://github.com/user/spore).
+Archived insights from using the normalize agent on itself. Agent functionality now lives in [moonlet](https://github.com/rhi-zone/moonlet).
 
 ## What Works
 

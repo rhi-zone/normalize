@@ -684,7 +684,7 @@ mod tests {
     fn test_env_source() {
         // SAFETY: Test runs single-threaded, no concurrent env access
         unsafe {
-            std::env::set_var("MOSS_TEST_VAR", "hello");
+            std::env::set_var("NORMALIZE_TEST_VAR", "hello");
         }
 
         let ctx = SourceContext {
@@ -694,12 +694,12 @@ mod tests {
         };
 
         let registry = builtin_registry();
-        let value = registry.get(&ctx, "env.MOSS_TEST_VAR");
+        let value = registry.get(&ctx, "env.NORMALIZE_TEST_VAR");
         assert_eq!(value, Some("hello".to_string()));
 
         // SAFETY: Test cleanup
         unsafe {
-            std::env::remove_var("MOSS_TEST_VAR");
+            std::env::remove_var("NORMALIZE_TEST_VAR");
         }
     }
 
@@ -725,7 +725,7 @@ mod tests {
 
     #[test]
     fn test_rust_source_parse_cargo_toml() {
-        let temp_dir = std::env::temp_dir().join("moss_test_cargo_toml");
+        let temp_dir = std::env::temp_dir().join("normalize_test_cargo_toml");
         // normalize-syntax-allow: rust/unwrap-in-impl - test code, panic is appropriate
         std::fs::create_dir_all(&temp_dir).unwrap();
         let cargo_path = temp_dir.join("Cargo.toml");

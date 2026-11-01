@@ -52,7 +52,7 @@ echo ""
 echo "--- File Resolution ---"
 bench "path (exact)" path cli.py
 bench "path (fuzzy)" path "dwim"
-bench "path (deep)" path "moss_api"
+bench "path (deep)" path "normalize_api"
 
 # Symbol extraction benchmarks
 echo ""
