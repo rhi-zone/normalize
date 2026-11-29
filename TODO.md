@@ -303,7 +303,7 @@ Note: `normalize-cfg`'s `java_cfg`/`lua_cfg` snapshot tests and `normalize-facts
   - **TypeScript/JavaScript**: `namespace Foo {}` (the common `internal_module` node) invisible to tags (only the legacy `module` keyword was handled); private (`#foo()`) and computed (`[key]()`) methods dropped from tags/calls in both languages; namespaced constructors (`new ns.Foo()`) dropped from TS tags; `extends`/`implements` had zero reference captures in TS tags+types and JS tags; `import { default as alias }` produced zero captures (`default` is an anonymous token, not `identifier`); `import X = require(...)` and dynamic `import(...)` unhandled; several `call_expression.function` variants missing (`subscript_expression`, `parenthesized_expression`, `non_null_expression`, chained calls). TSX was checked and correctly left out of scope (diverges meaningfully in every query file except decorations).
   - **Go**: `type MyInt = int` type aliases entirely unhandled in tags/types (`type_alias` is a distinct node from `type_spec`); multi-name `const (A, B = iota, iota)` declarations lost every name after the first (only the first identifier in a comma-list is field-tagged); raw-string-literal import paths (`` import `pkg` ``) unmatched in all four `import_spec` forms. Documented (not fixed — no stable callee name exists) three deliberately-excluded `call_expression.function` variants: IIFEs (`go func(){}()`/`defer func(){}()`), curried calls, dispatch-table calls; also documented that explicit generic-instantiation calls parse as `type_conversion_expression`, not `call_expression`, in this grammar version.
   - **Java**: generic/path-qualified constructor targets (`new ArrayList<>()`, `new java.util.Date()`) unmatched in tags; generic/qualified superclass and interface tags lost (`extends AbstractList<String>`, `implements Comparable<Foo>`); `record`/`@interface` declarations entirely unhandled in tags+types; `super(...)`/`this(...)` explicit constructor invocations (a distinct node from `method_invocation`) unmatched in calls+tags; bare single-segment imports dropped, plus a duplicate-capture bug where an unconstrained plain-import pattern also matched every wildcard/static import (2-4x duplicate `@import` captures per statement).
-  - **C/C++**: union definitions asymmetric with struct handling in both languages (bodyless usage mislabeled `@definition.class`, real definitions unmatched); `#define` macros had zero tags coverage in both; C typedef'd function pointers lost their alias name; C++ destructors and operator overloads completely untagged; C++ namespaces (plain + nested) had zero tags coverage; C++ explicit template specializations and out-of-line template-class methods lost their container tag; C++ template-argument calls (`identity<int>(5)`, `std::get<0>(x)`, etc. — the C++ analogue of Rust's turbofish gap) entirely unmatched; C++ `using` declarations/directives/aliases had zero imports coverage. Documented two non-bugs: `Type::~Type() = default;` at namespace scope is a genuine arborium-cpp grammar ambiguity; C preprocessor conditionals are deliberately excluded from complexity.
+  - **C/C++**: union definitions asymmetric with struct handling in both languages (bodyless usage mislabeled `@definition.class`, real definitions unmatched); `#define` macros had zero tags coverage in both; C typedef'd function pointers lost their alias name; C++ destructors and operator overloads completely untagged; C++ namespaces (plain + nested) had zero tags coverage; C++ explicit template specializations and out-of-line template-class methods lost their container tag; C++ template-argument calls (`identity<int>(5)`, `std::get<0>(x)`, etc. — the C++ analog of Rust's turbofish gap) entirely unmatched; C++ `using` declarations/directives/aliases had zero imports coverage. Documented two non-bugs: `Type::~Type() = default;` at namespace scope is a genuine arborium-cpp grammar ambiguity; C preprocessor conditionals are deliberately excluded from complexity.
   - **Ruby**: `ruby.complexity.scm` never counted statement-modifier forms (`stmt if/unless/while/until cond`), inline `rescue` modifiers, independent `elsif` branches (only the outer `if` counted before), or Ruby 2.7+ `case ... in ...` pattern matching; bare Kernel-style calls with a constant callee (`Integer(x)`) unmatched in tags/calls; the receiver-qualified call pattern double-counted every receiver-qualified call (re-captured `@call` on top of the always-firing receiver-less pattern); `load`, `using` (refinement activation), and namespaced `include`/`extend`/`prepend` arguments unmatched in imports; dynamic/computed superclasses (`class Foo < Struct.new(...)`) unmatched in types. `class << self` singleton-class reopening investigated and left deliberately uncaptured (no honest name field exists), documented in `ruby.tags.scm`.
 
   **Incidental fix during merge**: two of the six parallel agents (Go, Ruby) independently discovered and fixed the same pre-existing bug — `tests/fixtures/cmake/CMakeLists.txt` was silently dropped by `.gitignore`'s blanket `*.txt` rule (only `expected/*.txt` was exempted), breaking `query_fixtures` compilation; both widened the exception and re-added the fixture. Deduplicated during the merge; kept the version already scoped to `tests/fixtures/**/*.txt`.
@@ -826,7 +826,7 @@ the bump to 0.5.0 (see "server-less 0.5.0 adoption" below) lands it in normalize
 
 ## CLI Audit Backlog (2026-06-29)
 
-Catalogue from `docs/artifacts/cli-audit-2026-06-29/00-triage.md`. T1 = hard-constraint
+Catalog from `docs/artifacts/cli-audit-2026-06-29/00-triage.md`. T1 = hard-constraint
 violations or actively broken; T2 = correctness/consistency; T3 = polish.
 
 ### Tier 1 — Actively broken / hard-constraint violations
@@ -912,7 +912,7 @@ normalize adopted it (2026-06-29) via a local `[patch.crates-io]` dogfood overri
 
 ### CLI audit 2026-06-29 backlog
 
-Full catalogue: `docs/artifacts/cli-audit-2026-06-29/00-triage.md` (consolidates five audits).
+Full catalog: `docs/artifacts/cli-audit-2026-06-29/00-triage.md` (consolidates five audits).
 Recording reality, not a commitment to do it all now. Items already tracked elsewhere are
 cross-referenced, not duplicated.
 
@@ -1148,7 +1148,7 @@ blobs from the object store for the base tree, then read working tree from disk.
 Committed: `refactor(budget): replace git worktrees with in-memory gix blob reads`.
 
 Ratchet ref-based check/measure (`--baseline-ref`, `--diff-ref`) also migrated: now uses gix
-blob reads via `walk_tree_at_ref` materialised into a tempdir, replacing `git worktree add/remove`.
+blob reads via `walk_tree_at_ref` materialized into a tempdir, replacing `git worktree add/remove`.
 No `git` binary in PATH is required for any normalize operation.
 Committed: `refactor(ratchet): replace git worktrees with in-memory gix blob reads`.
 
@@ -2315,7 +2315,7 @@ RESOLVED 2026-05-30: Added CommonJS `require()` patterns (simple binding, shorth
 - [ ] r — vector/stats language; function bodies are expression sequences, `<-`/`=` assignment is an operator not a distinct statement node, and extract-function is rarely meaningful for typical R analysis scripts.
 - [ ] julia — scientific/array language; while it has functions and assignment, extract-function/add-parameter are rarely meaningful for the array/REPL-oriented code base it targets, and multiple-dispatch method defs complicate "the" definition. Deferred pending demand.
 - [ ] matlab — array/stats language; one-function-per-file convention, command syntax, and `end`-delimited blocks without a clean statement-list node. Extract-function rarely meaningful; deferred.
-- [ ] prolog — logic language: clauses/rules, not functions; there is no function-extraction or add-parameter analog (a predicate clause is a head + body of goals, not a parameterised callable in the imperative sense).
+- [ ] prolog — logic language: clauses/rules, not functions; there is no function-extraction or add-parameter analog (a predicate clause is a head + body of goals, not a parameterized callable in the imperative sense).
 
 ~~**MEDIUM — `normalize-filter/src/lib.rs` ~94-103**~~
 

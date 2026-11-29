@@ -32,7 +32,7 @@ field names are complementary, not contradictory.
 
 - [DONE] `crates/normalize-ratchet/src/metrics/call_complexity.rs:157-163` — index misalignment between `fn_entries` and `non_container_tis` when `node_name()` returns `None` (causes skip in fn_entries but not non_container_tis), producing wrong TagInfo for call-edge row-range lookup → wrong call graphs and complexity values — add a parallel index into non_container_tis that tracks separately, or filter non_container_tis in lockstep _(severity: high)_
 
-- [DONE] `crates/normalize-metrics/src/filter.rs:13-18` — dead trailing-slash branch: `prefix` is trimmed into a new local `String` but then `prefix.ends_with('/')` checks the original `&str` binding; the documented "trailing-slash matches addr.starts_with(prefix)" behaviour silently never fires — fix to check the trimmed local or restructure the branches _(severity: medium)_ [also flagged by api-clarity]
+- [DONE] `crates/normalize-metrics/src/filter.rs:13-18` — dead trailing-slash branch: `prefix` is trimmed into a new local `String` but then `prefix.ends_with('/')` checks the original `&str` binding; the documented "trailing-slash matches addr.starts_with(prefix)" behavior silently never fires — fix to check the trimmed local or restructure the branches _(severity: medium)_ [also flagged by api-clarity]
 
 - [DONE] `crates/normalize-ratchet/src/service.rs:658` — `filter_entries` uses raw `e.path.starts_with(p)` string prefix match; `"src"` matches `"srcother/..."`. Should use `normalize_metrics::filter_by_prefix` _(severity: medium)_
 

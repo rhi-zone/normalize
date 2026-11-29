@@ -1,6 +1,6 @@
 # Consistency Linting via Projections
 
-This document catalogues **projections** — lossy functions from a code construct to a smaller
+This document catalogs **projections** — lossy functions from a code construct to a smaller
 value — as a substrate for a normalize capability: finding architectural inconsistency within a
 single codebase. "Writers are prefixed but readers aren't." "This field is a newtype but its
 sibling is a bare primitive." "`Value::String` exists when every other variant is interned."
@@ -32,7 +32,7 @@ of a family that also includes, at least:
 - **n-ary combinations** — some findings only make sense as agreement/disagreement across three
   or more projections at once (e.g. name-affix × declared-effect-kind × visibility, together).
 
-The catalogue below is organized by what's being projected, not by detector shape, so that any
+The catalog below is organized by what's being projected, not by detector shape, so that any
 of these detector shapes can be built over it later. Sections close with pairs that look
 promising specifically as (P, Q) instances, but that's an illustration of the family, not a
 claim that it's the only useful shape.
@@ -172,7 +172,7 @@ Each entry below is marked:
     by handle) vs stored inline redundantly? This is the load-bearing example the framework was
     stated against (`Value::String` vs interned siblings). [graph][new] — needs per-variant
     field-type classification crossed against known pool/arena types elsewhere in the crate.
-    Hard, but the highest-narrative-value instance in this catalogue, worth a dedicated
+    Hard, but the highest-narrative-value instance in this catalog, worth a dedicated
     extraction pass rather than folding into generic type-shape projections.
 34. **Field-ordering convention** relative to size/alignment. [new] — `struct_fields` + a size
     lookup.
@@ -589,7 +589,7 @@ item can't be presented as "buildable," only as "worth naming."
      that's a weak, best-effort detector, not a reliable one. Expect this to be dominated by false
      negatives — most unresolvable references will not match the locating-phrase heuristic and will
      simply not be flagged. Worth naming precisely because it's the worst class for cross-session
-     drift (nothing else in this catalogue can even attempt to flag it), not because a good detector
+     drift (nothing else in this catalog can even attempt to flag it), not because a good detector
      for it currently exists.
 
 **Tier 4 — depends on a convention the repo hasn't necessarily declared.** The detector needs an
@@ -690,7 +690,7 @@ here, not assumed:
 - **#78 / #79 / #80 / #81 / #82 / #84** (all docstring projections) share one blocker:
   docstrings aren't persisted to sqlite even though the extractor already produces them on
   `Symbol`. Adding that one column unlocks six projections at once — the single highest-leverage
-  "needs new extraction" item in this catalogue, and it isn't really new extraction at all.
+  "needs new extraction" item in this catalog, and it isn't really new extraction at all.
 - **#91 (symbol-level churn) / #94 (symbol age) / #95 (rename history) / #121 (comment freshness,
   symbol-granularity half)** all need the same underlying primitive: per-symbol git blame/log
   mapped through line-range tracking across renames. Worth one `symbol_history` fact table rather
@@ -728,7 +728,7 @@ are cheap/now against the current substrate, or because the finding shape is oth
 
 ## Where this would live in normalize
 
-Not addressed by this document, left for a follow-up design pass once the projection catalogue
+Not addressed by this document, left for a follow-up design pass once the projection catalog
 above is agreed:
 
 - which projections graduate from "catalogued" to "extracted" first (the docstring-persistence

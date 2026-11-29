@@ -110,7 +110,7 @@ Output format flags (`--json`, `--jq`, `--pretty`, `--compact`) are defined once
 
 All 22 `normalize rank` subcommands share one text-output house style. This is the
 single source of truth; the audit at `docs/artifacts/cli-fixes-2026-06-16/rank-formatting-audit.md`
-catalogues the pre-migration divergences. When migrating a subcommand or adding a new
+catalogs the pre-migration divergences. When migrating a subcommand or adding a new
 one, conform to every rule below. The migrated **`complexity`**, **`ownership`**, and
 **`coupling`** commands are the reference exemplars — copy their structure.
 

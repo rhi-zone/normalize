@@ -15,7 +15,7 @@ The counting takes observations of the form `(key, value, site)` and does not ca
 
 | Source | Key | Value | Sees |
 |--------|-----|-------|------|
-| `position` | grammar, parent kind, field name | node kind, or a token in a labelled field | `??` vs `\|\|` under `binary_expression.operator`; a block vs a bare statement as an `if` body; comment presence under a block |
+| `position` | grammar, parent kind, field name | node kind, or a token in a labeled field | `??` vs `\|\|` under `binary_expression.operator`; a block vs a bare statement as an `if` body; comment presence under a block |
 | `tokens` | grammar, the previous two leaf tokens | the next leaf token | `function` vs `const` after `export`; `{` vs a statement after `if (...)` |
 | `names` | grammar, parent kind, field name | identifier text | a name no other site in that slot uses |
 | `shapes` | grammar | a named subtree's shape (kinds only, no leaf text), for subtrees of four or more named nodes | the same structure repeated anywhere, however it is named |

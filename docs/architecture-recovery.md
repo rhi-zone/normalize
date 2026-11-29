@@ -49,7 +49,7 @@ algorithm whose output itself needs human validation (§3).
 
 Confidence: high. Convergent across every tool category surveyed, not one source's framing.
 
-## 2. Source-alone vs. requires a human-declared target / labelled corpus / runtime trace
+## 2. Source-alone vs. requires a human-declared target / labeled corpus / runtime trace
 
 **Computable from source alone**: raw dependency/call graphs, DSM construction and
 triangularization, structural clustering output (Bunch, ACDC, WCA), architectural-smell

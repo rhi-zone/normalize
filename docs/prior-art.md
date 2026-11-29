@@ -2260,7 +2260,7 @@ correctness without the PSI.
   `NewlineNode(count, deltaIndent)` carries a `deltaIndent` field; `IndentationContext`
   accumulates the current level through the tree walk and emits the right number of spaces
   when `toString()` is called. This means a node extracted from deeply-nested source can be
-  re-serialised at the correct shallower indent without any post-processing (no `cargo fmt`
+  re-serialized at the correct shallower indent without any post-processing (no `cargo fmt`
   pass needed).
 - **Conflict resolution**: `InterchangeableNode` and `ForkNode` represent multiple
   formatting alternatives. `ForkNode.chooseOption()` tries each alternative against the
@@ -2275,7 +2275,7 @@ correctness without the PSI.
   produce badly indented output" — the fix should carry structural intent, not literal
   whitespace. For normalize, this would mean captures like `@inner_body` don't include
   indentation from the original context; instead, the fix expression describes the output
-  shape and the serialiser computes indentation from nesting depth.
+  shape and the serializer computes indentation from nesting depth.
 - Adopting eglint wholesale is not feasible: its trivia handling (whitespace, comments) is
   regex-based and TypeScript-specific; the `ts.Node` wrapper assumption runs through
   everything; there are no hooks for other grammars. But the *concept* — fixes as output
@@ -2302,7 +2302,7 @@ This is per-node-type, not a global indent unit. A `block`'s opening `{` may be 
 its statements +2, its closing `}` +0 — each is a separate observation. No language rules
 are needed; the patterns are read directly from the user's actual code.
 
-**Application phase**: when serialising a fix output tree, look up each edge in the table
+**Application phase**: when serializing a fix output tree, look up each edge in the table
 and emit the most frequently observed whitespace. If a pattern hasn't been seen (new
 construct), fall back to the nearest structurally similar edge.
 

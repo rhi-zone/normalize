@@ -14,7 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   counting (`normalize_surprisal::report`) takes `(key, value, site)` observations from
   anywhere: `--facts` reads them as JSONL, and five bundled sources produce them from a
   path (`position`, `tokens`, `names`, `shapes` over source code; `layout` over
-  directories). None is privileged; all run by default, each section is labelled. No
+  directories). None is privileged; all run by default, each section is labeled. No
   threshold anywhere; the flags only change the display. See
   `docs/design/strict-validation-and-context-surfacing.md`.
 
@@ -1194,7 +1194,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     template-method (`obj.method<T>()`), explicit-destructor
     (`obj.~Foo()`), and explicit-base-qualified (`obj.Base::method()`) call
     forms were all silently dropped from `cpp.calls.scm` — the direct C++
-    analogue of Rust's turbofish gap.
+    analog of Rust's turbofish gap.
   - **C++ `using` declarations/directives/aliases had zero imports coverage**
     — only `#include` was tracked; `using namespace X;`, `using X::Y;`,
     `using Alias = Type;`, and `namespace alias = X;` (single- and
@@ -1899,7 +1899,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `OutputFormatter` impls now live in `normalize-sessions`; the main `normalize`
   crate mounts it in one line (the "crate owns its subcommand" pattern used by
   `normalize-budget`/`normalize-cfg`). This is a pure restructure — `normalize
-  sessions` behaviour, flags, and output are unchanged. The optional sessions web
+  sessions` behavior, flags, and output are unchanged. The optional sessions web
   UI is still gated behind the `sessions-web` feature (now
   `normalize/sessions-web` → `normalize-sessions/sessions-web`).
 
@@ -2203,7 +2203,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`budget measure` and `budget add` flag `--base-ref` renamed to `--diff-ref`.**
   The old name was inherited from an earlier draft; `--diff-ref` correctly describes
   the flag — it specifies the git ref to diff against when measuring line/function
-  growth. Behaviour is unchanged; only the flag name changed.
+  growth. Behavior is unchanged; only the flag name changed.
 
 ### Fixed
 
@@ -2236,7 +2236,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `[(identifier) @i (line_comment) @c]`) previously returned 0 matches silently
   because `is_sexp_pattern()` only checked for a leading `(`, causing the query
   to be mis-dispatched to ast-grep which silently no-ops on S-expression input.
-  `is_sexp_pattern()` now also recognises a leading `[` as an S-expression pattern.
+  `is_sexp_pattern()` now also recognizes a leading `[` as an S-expression pattern.
   Nested alternations (e.g. `(call_expression [(identifier) @a (string) @b])`) were
   unaffected and continue to work.
 - **Daemon native-rules refresh no longer builds an unbounded backlog.** The
@@ -2438,7 +2438,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`normalize analyze effects <file> [--function <name>]` command.** Reports suspension points, deferred calls, yields, resource acquisitions, and channel operations for functions in a file. Requires `normalize structure rebuild`.
 
 - **`normalize analyze liveness <file> --function <name>` command.** Computes live-in and live-out variable sets per basic block using standard backward-dataflow liveness analysis. Requires the structural index (`normalize structure rebuild`). Returns a `LivenessReport` with per-block `BlockLiveness` entries showing which variables are live at block entry and exit.
-- **CFG Phase 2: def/use captures.** `BasicBlock` now carries `defs: Vec<DefSite>` and `uses: Vec<UseSite>`. The builder recognises `@cfg.def`/`@cfg.def.name` and `@cfg.use`/`@cfg.use.name` captures from `.cfg.scm` queries and assigns them to the enclosing block. Rust, Python, and Go `.cfg.scm` files updated with variable definition captures.
+- **CFG Phase 2: def/use captures.** `BasicBlock` now carries `defs: Vec<DefSite>` and `uses: Vec<UseSite>`. The builder recognizes `@cfg.def`/`@cfg.def.name` and `@cfg.use`/`@cfg.use.name` captures from `.cfg.scm` queries and assigns them to the enclosing block. Rust, Python, and Go `.cfg.scm` files updated with variable definition captures.
 - **CFG SQLite persistence.** Four new tables in the structural index: `cfg_blocks`, `cfg_edges`, `cfg_defs`, `cfg_uses`. Populated by `normalize structure rebuild` for all files whose language has a `.cfg.scm` query. Schema version bumped to 13.
 - **Datalog CFG relations.** Four new relations in `normalize-facts-rules-api`: `cfg_block(file, func, func_line, block, kind)`, `cfg_edge(file, func, func_line, from, to, kind)`, `cfg_def(file, func, func_line, block, name)`, `cfg_use(file, func, func_line, block, name)`. Available in `.dl` rule files via the preamble.
 - **`liveness.dl` builtin rule.** Registers standard backward-dataflow liveness (`live_in`/`live_out` derived relations) as a disabled-by-default built-in Datalog rule. Enable with `normalize rules enable liveness`.

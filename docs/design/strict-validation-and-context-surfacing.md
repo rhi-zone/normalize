@@ -64,4 +64,4 @@ any data. the counting doesn't care what the facts are about. what varies by dom
 - **which of two equivalent forms is right** has no answer; consistency is the whole requirement.
 - **which form is right when they aren't equivalent** is the want; a person decides.
 - **what a spec means to say** can't be checked against anything; the spec is what it is. shrink what a person has to certify by forcing more; never zero.
-- **a thing is what it does, not how it's written.** everything about the writing (names, shapes, decomposition, notes) can vary. the ideal description is the behaviour and nothing more; no tool can know how far it is from that.
+- **a thing is what it does, not how it's written.** everything about the writing (names, shapes, decomposition, notes) can vary. the ideal description is the behavior and nothing more; no tool can know how far it is from that.

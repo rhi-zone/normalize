@@ -161,7 +161,7 @@ src/foo.rs:10-20
 
 Finding the containing function: walk the extractor's symbol tree to find the innermost function/method node whose `start_line..end_line` contains the block's `start_line`. Already a dependency of this module.
 
-Stability guarantee: line shifts *outside* the function don't break the entry. Changes *within* the function may — which is correct behaviour: if the function changed significantly, the duplication may have been resolved and the allow should be re-evaluated.
+Stability guarantee: line shifts *outside* the function don't break the entry. Changes *within* the function may — which is correct behavior: if the function changed significantly, the duplication may have been resolved and the allow should be re-evaluated.
 
 ### Per-command files
 
@@ -251,4 +251,4 @@ Three remaining improvements were not implemented (noted in TODO.md):
 
 **Parallel-impl-directory heuristic.** If >N pairs/groups come from the same directory pair, fold them into a single suppressed note: "48 pairs suppressed within crates/normalize-languages/ — likely parallel trait implementations." This would give a summary line instead of flooding the output, without requiring manual config entries.
 
-**Cross-method same-body suppression.** Same-name suppression works for `extract_function` in file A vs `extract_function` in file B. It cannot suppress `extract_function` in file A vs `extract_container` in file B even when the body is identical — different method names, same `Symbol { ... }` construction pattern. Would require recognising that both methods implement the same trait, which needs semantic information not present in the current token-level clone detection.
+**Cross-method same-body suppression.** Same-name suppression works for `extract_function` in file A vs `extract_function` in file B. It cannot suppress `extract_function` in file A vs `extract_container` in file B even when the body is identical — different method names, same `Symbol { ... }` construction pattern. Would require recognizing that both methods implement the same trait, which needs semantic information not present in the current token-level clone detection.

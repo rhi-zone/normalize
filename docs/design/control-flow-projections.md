@@ -16,7 +16,7 @@ projection that only means something in one language is a much weaker tool.
 
 ## Status
 
-- [x] Catalogued control-flow projection candidates against the actual `cfg_*` schema
+- [x] Cataloged control-flow projection candidates against the actual `cfg_*` schema
 - [x] Identified extractor gaps that block several of them (this doc, "Extractor gaps"
       below)
 - [ ] Implement dominator/postdominator computation (nothing in the crate graph computes

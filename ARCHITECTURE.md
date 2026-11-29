@@ -101,7 +101,7 @@ pub fn frob(
 ) -> Result<FrobReport, String> { ... }
 ```
 
-`display_output` bridges to `OutputFormatter` honouring the shared
+`display_output` bridges to `OutputFormatter` honoring the shared
 `pretty`/`compact` cell on the parent service. Look at any existing service
 method as a template — `service/view.rs` and `service/docs.rs` are clean
 examples.
@@ -160,10 +160,10 @@ rules engine and fixer; extraction and storage). Use feature flags first
 (`cli`, `fix`); split into separate crates only when feature gating becomes
 load-bearing for the dependency graph.
 
-### Feature flags: capability surfaces, not optimisations
+### Feature flags: capability surfaces, not optimizations
 
 Feature flags exist to let downstream consumers opt out of capability
-surfaces they don't want — not to micro-optimise dependency closure. Current
+surfaces they don't want — not to micro-optimize dependency closure. Current
 conventions:
 
 - `cli` (default = true): server-less service registration, OutputFormatter
@@ -439,7 +439,7 @@ pyright, cargo check, …).
 
 **Pattern:** adapters in `src/adapters/<tool>.rs` and
 `src/test_runners/<tool>.rs` implement a small trait, shell out to the
-tool, normalise output (SARIF when the tool supports it, JSON otherwise)
+tool, normalize output (SARIF when the tool supports it, JSON otherwise)
 into the shared diagnostic shape. The registry exposes
 `default_registry()`, `registry_with_custom(root)` (reads
 `.normalize/tools.toml`), and `ToolRegistry::with_builtins()`.
@@ -506,7 +506,7 @@ The background daemon (`normalize daemon`) caches index state, rule
 results, and the context index in memory and pushes events over a Unix
 domain socket. **Commands should not require the daemon.** Every command
 must work daemon-less, falling back to direct SQLite reads and on-demand
-parses. The daemon is an optimisation, not a dependency.
+parses. The daemon is an optimization, not a dependency.
 
 ## 5. Local-first, remote-fallback
 
@@ -651,7 +651,7 @@ not replicate.
 - **Fact** — a row in `Relations`, the Datalog input set. E.g. a
   `SymbolFact { file, name, kind, line }` or a `CallFact { caller_file,
   caller_name, callee_name, line }`. Extracted from the SQLite index.
-- **Rule** — a check that produces `Diagnostic`s. Three flavours:
+- **Rule** — a check that produces `Diagnostic`s. Three flavors:
   *syntax rule* (`.scm` query + TOML frontmatter), *fact rule* (`.dl`
   Datalog program), *native rule* (Rust function in
   `normalize-native-rules`).
