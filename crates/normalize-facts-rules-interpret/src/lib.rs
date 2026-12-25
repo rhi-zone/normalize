@@ -698,12 +698,11 @@ pub fn prime_rule_engine(
         syn::parse_str(&full_source).map_err(|e| InterpretError::Parse(e.to_string()))?;
     let program = Program::from_ast(ast).map_err(InterpretError::Parse)?;
 
+    // Interpreted, not JIT: ascent-interpreter 0.2.1-alpha.1 JIT code panics across an
+    // `extern "C"` boundary (an uncatchable process abort) when a probed input relation
+    // is empty, e.g. in a project with no imports, and segfaults on some rules with
+    // ordinary facts. This runs inside the daemon, so either one kills it.
     let mut engine = Engine::new(program);
-    // JIT is x86_64-only and requires the "jit" feature in ascent-interpreter.
-    #[cfg(all(target_arch = "x86_64", feature = "jit"))]
-    engine
-        .enable_jit()
-        .map_err(|e| InterpretError::Parse(e.to_string()))?;
     populate_facts_with_sources(&mut engine, relations)?;
     engine
         .run()
@@ -1197,11 +1196,7 @@ pub fn run_rules_batch(
             let program = Program::from_ast(ast).map_err(InterpretError::Parse)?;
 
             let mut engine = Engine::new(program);
-            // JIT is not enabled here: the JIT internals are not safe for concurrent
-            // use across multiple threads (jit_recent_indices uninitialized for sink
-            // relations when engines run in parallel). Interpreted evaluation runs in
-            // parallel instead; on multi-core machines this offsets the per-rule JIT
-            // speedup. Enable JIT per-rule once ascent-interpreter threading is fixed.
+            // Interpreted, not JIT, for the reason given in `prime_rule_engine`.
             populate_facts(&mut engine, relations)?;
             engine
                 .run()

@@ -950,3 +950,27 @@ fn find_builtin(id: &str) -> FactsRule {
     let builtin = BUILTIN_RULES.iter().find(|b| b.id == id).unwrap();
     parse_rule_content(builtin.content, builtin.id, true).unwrap()
 }
+
+/// A crash here takes down the whole test process, as it would the daemon.
+#[test]
+fn test_prime_rule_engine_survives_empty_relations() {
+    let relations = Relations::new();
+    for builtin in BUILTIN_RULES {
+        let rule = parse_rule_content(builtin.content, builtin.id, true).unwrap();
+        prime_rule_engine(&rule, &relations).unwrap();
+    }
+}
+
+#[test]
+fn test_prime_rule_engine_survives_small_project() {
+    let mut relations = Relations::new();
+    relations.add_symbol("a.py", "hello", "function", 1);
+    relations.add_visibility("a.py", "hello", "public");
+    relations.add_import("a.py", "b.py", "x");
+    relations.add_import("b.py", "a.py", "y");
+    relations.add_call("a.py", "hello", "foo", 2);
+    for builtin in BUILTIN_RULES {
+        let rule = parse_rule_content(builtin.content, builtin.id, true).unwrap();
+        prime_rule_engine(&rule, &relations).unwrap();
+    }
+}
