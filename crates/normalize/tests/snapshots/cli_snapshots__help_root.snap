@@ -33,6 +33,7 @@ Core:
 
 Analysis:
   cfg           Build and render the control flow graph for a function. Use to visualize execution paths, branches, and loops.
+  variation     Count which values appear in each group of some data and list the minority ones.
   ci            Run all quality checks in one pass. Use in CI pipelines or before committing to catch violations.
   analyze       Assess codebase quality. Use for health checks, finding duplicates, security scanning, and architecture analysis.
   overview      Codebase dashboards: health, full analysis, single-page summary, cross-repo health.
