@@ -97,7 +97,6 @@
             packages = with pkgs; [
               rustToolchain
               rust-analyzer
-              mold
               clang
               bun
               cargo-bloat
